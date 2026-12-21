@@ -1,10 +1,47 @@
 import {validDay} from './records.js'
 
-export function parseResults(text){
-  if(text.length>20000)throw Error('내용이 너무 깁니다. 청맥 결과만 복사해 주세요.')
+function scoreRows(text,day){
+  const rows=new Map()
+  const lines=text.trim().replace(/(?:^|\s+)(\d+)\s*[:：]/g,'\n$1:').trim().split('\n')
+  for(const line of lines){
+    const match=/^(\d+):\s*(.+)$/.exec(line)
+    if(!match)throw Error('1: 2 0 처럼 번호 뒤에 점수를 붙여넣으세요.')
+    const number=Number(match[1])
+    if(rows.has(number))throw Error(number+'번 행이 중복됐습니다.')
+    const cells=match[2].trim().split(/\s+/)
+    if(cells.some(s=>!/^[-_0-3]$/.test(s)))throw Error(number+'번 행에 잘못된 점수가 있습니다.')
+    rows.set(number,cells)
+  }
+  const count=rows.size
+  if(count<2||count>16)throw Error('2~16명의 점수표를 붙여넣으세요.')
+  for(let i=1;i<=count;i++){
+    if(!rows.has(i))throw Error(i+'번 행이 빠졌습니다.')
+    if(rows.get(i).length!==count-1)throw Error(i+'번 행에는 본인을 제외한 점수 '+(count-1)+'개가 필요합니다.')
+  }
+  const scores=[]
+  let target=0
+  for(let a=1;a<=count;a++)for(let b=a+1;b<=count;b++){
+    const x=Number(rows.get(a)[b-2]),y=Number(rows.get(b)[a-1])
+    if(Number.isNaN(x)&&Number.isNaN(y))continue
+    const high=Math.max(x,y)
+    if(![2,3].includes(high)||x===y||target&&target!==high)
+      throw Error(a+'번과 '+b+'번의 점수 또는 경기 방식을 확인하세요.')
+    target=high
+    scores.push([a,b,x,y])
+  }
+  if(!scores.length)throw Error('완료된 경기가 없습니다.')
+  return {day,count,target,scores}
+}
+
+export function parseResults(text,selectedDay){
+  if(text.length>20000)throw Error('내용이 너무 깁니다. 점수표만 복사해 주세요.')
+  if(!text.trim().startsWith("{")){
+    if(!validDay(selectedDay))throw Error("회차 날짜를 선택하세요.")
+    return scoreRows(text,selectedDay)
+  }
   let data
   try{data=JSON.parse(text)}catch{throw Error('Dashboard에서 복사한 결과 전체를 붙여넣어 주세요.')}
-  if(data?.version!=='chungmac-1')throw Error('슈퍼리그의 청맥 결과 복사 버튼을 이용해 주세요.')
+  if(data?.version!=='chungmac-1')throw Error('슈퍼리그의 Stringify 버튼을 이용해 주세요.')
   const {day,target,count,scores}=data
   if(!validDay(day)||![2,3].includes(target)||!Number.isInteger(count)||count<2||count>16)
     throw Error('날짜, 경기 방식 또는 참가 인원이 올바르지 않습니다.')

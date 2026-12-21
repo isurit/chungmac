@@ -135,68 +135,61 @@ export async function startClub({$,esc,notice,today,icons,table}){
   const gameLabel=n=>(2*n-1)+'판 '+n+'선승'
   const gameCount=n=>n*(n-1)/2
   function importView(){
-    return heading('Dashboard 결과 가져오기',button('취소','cancel'))+
-      `<p>슈퍼리그 결과 입력에서 ‘청맥 결과 복사’를 누른 뒤 아래에 붙여넣으세요.</p>
-      <form id="transfer"><textarea id="transferText" aria-label="경기 결과" placeholder="여기에 결과 붙여넣기" required maxlength="20000" spellcheck="false" autocomplete="off"></textarea>
-      <div id="mapping" aria-live="polite"></div><button class="primary" disabled>초안에 반영</button></form>`
+    return heading('점수 붙여넣기',button('취소','cancel'))+
+      `<p>Stringify로 복사한 점수표를 붙여넣으세요. 미완료 경기(-)는 기존 점수를 유지합니다.</p>
+      <form id="transfer"><label>회차 날짜<input id="transferDay" type="date" value="${selected}" required></label>
+      <textarea id="transferText" aria-label="경기 결과" placeholder="1: 2 0&#10;2: 1 2&#10;3: 2 0" required maxlength="20000" spellcheck="false" autocomplete="off"></textarea>
+      <div id="mapping" aria-live="polite"></div><div class="savebar"><button class="primary" disabled>한 번에 입력</button></div></form>`
   }
   function transferBase(day){
     return drafts.get(day)||(published(day)?draftFrom(published(day)):null)
   }
+  function transferData(){
+    const data=parseResults($('transferText').value.trim(),$('transferDay').value)
+    const base=transferBase(data.day)
+    if(base?.ids.length&&base.target!==data.target)throw Error('이 회차는 '+gameLabel(base.target)+'입니다. 점수표와 날짜를 확인하세요.')
+    if(base?.ids.length&&base.ids.length!==data.count)throw Error('이 회차는 '+base.ids.length+'명, 점수표는 '+data.count+'명입니다. 날짜나 참석자를 확인하세요.')
+    return {data,base}
+  }
   function previewTransfer(){
-    const raw=$('transferText').value.trim()
     const submit=$('transfer').querySelector('button')
     submit.disabled=true
     const area=$('mapping')
     area.replaceChildren()
-    if(!raw)return
-    let data
-    try{data=parseResults(raw)}catch(error){area.textContent=error.message;return}
-    const {day,target,count,scores}=data
-    const base=transferBase(day)
-    const members=sorted().filter(m=>m.active||base?.ids.includes(m.id))
-    const ids=[...new Set([...(base?.ids||[]),...members.map(m=>m.id)])]
-    const choices=members.map(m=>[m.id,esc(m.name)+' · '+m.division+'부'])
-    const extra=Math.max(0,count-ids.length)
-    for(let i=1;i<=extra;i++)choices.push(['guest'+i,'가상 선수 '+i+' (추가)'])
+    if(!$('transferText').value.trim())return
+    let parsed
+    try{parsed=transferData()}catch(error){area.textContent=error.message;return}
+    const {data:{day,target,count,scores},base}=parsed
+    const members=new Map([...book.members,...(base?.guests||[])].map(m=>[m.id,m.name]))
     const wins=Array(count).fill(0),losses=Array(count).fill(0)
     for(const [a,b,x,y] of scores){wins[(x>y?a:b)-1]++;losses[(x>y?b:a)-1]++}
     area.innerHTML=`<strong>${fmt(day)} · ${gameLabel(target)}</strong>
-      <p>${count}명 · ${scores.length}/${gameCount(count)}경기 입력${base?' · 같은 날짜의 기록 있음':''}</p>
-      <p>이름은 복사되지 않습니다. ${base?'기존 참석 순서':'가나다순'}로 연결했으니 Dashboard의 선수 번호와 맞는지 확인하세요.</p>
-      ${extra?'<p>부족한 '+extra+'명은 데모 회원으로 추가합니다.</p>':''}
-      ${wins.map((w,i)=>`<label class="pairing"><span>${i+1}번 <small>${w}승 ${losses[i]}패</small></span><select aria-label="${i+1}번 회원">${options(choices,ids[i]??choices[i][0])}</select></label>`).join('')}
-      <label class="check"><input type="checkbox" required>선수 번호와 회원을 확인했습니다.</label>`
-    area.querySelectorAll('select').forEach(el=>el.dataset.previous=el.value)
+      <p>${count}명 · ${scores.length}/${gameCount(count)}경기 입력</p>
+      <p>${base?.ids.length?'기존 참석 순서에 맞춰 입력합니다.':'명단이 없어 번호로 임시 선수를 만듭니다.'}</p>
+      ${wins.map((w,i)=>`<div class="line row"><b>${i+1}번 ${esc(members.get(base?.ids[i])||'')}</b><span>${w}승 ${losses[i]}패</span></div>`).join('')}`
     submit.disabled=false
   }
-  async function applyTransfer(){
-    const data=parseResults($('transferText').value.trim())
-    const ids=[...$('mapping').querySelectorAll('select')].map(el=>el.value)
-    if(new Set(ids).size!==data.count)return notice('선수 번호마다 다른 회원을 선택하세요.',true)
-    const additions=[]
-    const mapped=ids.map(id=>{
-      if(!id.startsWith('guest'))return id
-      let n=+id.slice(5)
-      while([...book.members,...additions].some(m=>m.name==='가상 선수 '+n))n++
-      const member={id:crypto.randomUUID(),name:'가상 선수 '+n,active:true,division:6}
-      additions.push(member)
-      return member.id
-    })
-    const {draft,replacing,changes}=importDraft(data,mapped,transferBase(data.day),book.rules)
-    if(replacing&&!confirm('기존 명단이나 경기 방식이 달라 초안을 새로 만듭니다. 기존 초안의 점수는 사라집니다. 계속할까요?'))return
+  function applyTransfer(){
+    const {data,base}=transferData()
+    const guests=base?.ids.length?base.guests||[]:Array.from({length:data.count},(_,i)=>({
+      id:crypto.randomUUID(),name:data.day.replaceAll('-','').slice(2)+' · '+(i+1)+'번',active:false,division:6
+    }))
+    const ids=base?.ids.length?base.ids:guests.map(m=>m.id)
+    const {draft,changes}=importDraft(data,ids,base,book.rules)
     if(changes&&!confirm('점수가 다른 '+changes+'경기를 복사한 결과로 바꿀까요?'))return
-    if(additions.length)book=await storage.write({...book,members:[...book.members,...additions]},book.rev)
-    drafts.set(data.day,draft)
+    drafts.set(data.day,{...draft,guests})
     goRound('games',data.day,true)
-    notice(data.scores.length+'경기를 초안에 반영했습니다.')
+    notice(data.scores.length+'경기를 입력했습니다.')
+  }
+  function includeGuests(draft){
+    return {...book,members:book.members.concat((draft.guests||[]).filter(m=>draft.ids.includes(m.id)))}
   }
   function roundList(){
     const active=[...drafts.values()].sort((a,b)=>b.day.localeCompare(a.day))
     const history=[...book.events].sort((a,b)=>b.day.localeCompare(a.day))
     const row=(day,note,action,label)=>`<div class="line row"><span><b>${fmt(day)}</b><small>${note}</small></span>${button(label,action,day)}</div>`
     return heading('회차 관리',button('＋ 회차 생성','roundNew','','primary'))+
-      button('Dashboard 결과 가져오기','roundImport')+
+      button('점수 붙여넣기','roundImport',today)+
       '<h2>진행 중</h2>'+(active.length?active.map(d=>{
         const count=fixtures(d).filter(g=>g.score).length
         return row(d.day,(published(d.day)?'수정 중 · ':'')+d.ids.length+'명 · '+count+'/'+gameCount(d.ids.length)+'경기','visit','이어하기')
@@ -214,8 +207,9 @@ export async function startClub({$,esc,notice,today,icons,table}){
     if(!planning||(!d&&!old))return roundList()
     if(planning==='published')return old?resultView(book,old,true):roundList()
     if(!d)return roundList()
-    const members=sorted().filter(m=>m.active||d.ids.includes(m.id))
+    const members=sorted().filter(m=>m.active||d.ids.includes(m.id)).concat(d.guests||[])
     const names=new Map(members.map(m=>[m.id,esc(m.name)]))
+    d.guests?.forEach((m,i)=>names.set(m.id,'선수 '+(i+1)))
     const n=d.ids.length
     const top=title=>heading(title,button('회차 목록','roundList'))+`<p>${fmt(selected)} · ${gameLabel(d.target)}</p>`
     if(planning==='roster'||n<2){
@@ -226,12 +220,12 @@ export async function startClub({$,esc,notice,today,icons,table}){
     const list=fixtures(d),count=list.filter(g=>g.score).length
     if(planning==='preview'&&count===list.length){
       const e=settle(d)
-      return resultView(withResult(book,e),e,false)
+      return resultView(withResult(includeGuests(d),e),e,false)
     }
     const choices=Array.from({length:d.target},(_,i)=>[d.target,i])
     choices.push(...choices.map(([x,y])=>[y,x]).reverse())
     return top('결과 입력')+`<div class="line">${button('참석자 변경','roundRoster')}<b id="progress">${count} / ${list.length}경기</b></div>
-      <div class="actions">${button('Dashboard 결과 가져오기','roundImport')}</div>
+      <div class="actions">${button('점수 붙여넣기','roundImport')}</div>
       <progress id="completion" value="${count}" max="${list.length}"></progress>
       <label class="check"><input type="checkbox" id="pendingOnly">미입력 경기만 보기</label>
       <div class="matches">${list.map(({left,right,score},i)=>`<div class="match"><span>${names.get(left)}</span>
@@ -277,7 +271,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
   async function manageRound(action,id){
     if(!warn())return
     const d=drafts.get(selected)
-    if(action==='roundImport')return goRound('import',selected)
+    if(action==='roundImport')return goRound('import',id||selected)
     if(action==='roundList')return goRound()
     if(action==='roundNew')return goRound('new',drafts.has(today)||published(today)?'':today)
     if(action==='roundPublished')return goRound('published',id)
@@ -313,7 +307,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
     if(action==='roundPublish'&&selected<=today){
       if(published(selected)&&!confirm('기존 결과를 수정하고 포인트와 전적을 다시 계산할까요?'))return
       const result=settle(d)
-      book=await storage.write(withResult(book,result),book.rev)
+      book=await storage.write(withResult(includeGuests(d),result),book.rev)
       drafts.delete(selected)
       goRound('published',result.day,true)
       notice('결과를 게시했습니다.')
@@ -663,7 +657,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
     if(el)perform(()=>handle(el.dataset.do,el.dataset.id,el.dataset.period))
   })
   panel.addEventListener('input',e=>{
-    if(admin&&e.target.id==='transferText'){dirty=!!e.target.value;previewTransfer();return}
+    if(admin&&['transferText','transferDay'].includes(e.target.id)){dirty=!!e.target.value;previewTransfer();return}
     if(admin&&e.target.id==='duesSearch')return duesRows()
     if(e.target.id==='query')return people()
     if(e.target.form&&!login)dirty=true
@@ -671,14 +665,6 @@ export async function startClub({$,esc,notice,today,icons,table}){
   })
   panel.addEventListener('change',e=>{
     const {id,value}=e.target
-    if(admin&&e.target.matches('#mapping select')){
-      const fields=[...$('mapping').querySelectorAll('select')]
-      const other=fields.find(el=>el!==e.target&&el.value===value)
-      if(other)other.value=e.target.dataset.previous
-      fields.forEach(el=>el.dataset.previous=el.value)
-      $('mapping').querySelector('input').checked=false
-      return
-    }
     if(admin&&id==='pendingOnly'){
       panel.querySelectorAll('[data-game]').forEach(el=>el.closest('.match').hidden=e.target.checked&&!!el.value)
       return

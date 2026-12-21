@@ -31,3 +31,18 @@ test('reject malformed, repeated and invalid scores',()=>{
     {scores:[[1,2,2,2]]},{scores:[[1,2,3,0]]},{scores:[[1,2,0,null]]}])assert.throws(()=>parse(edits))
   assert.throws(()=>parseResults('{bad'))
 })
+
+test('Stringify rows work on one line, multiple lines, out of order and with zero sets',()=>{
+  const day='2026-12-20'
+  const parsed=parseResults('1: 2 0 2: 1 2 3: 2 0',day)
+  assert.deepEqual(parsed, {day,target:2,count:3,scores:[[1,2,2,1],[1,3,0,2],[2,3,2,0]]})
+  assert.deepEqual(parseResults('3: 2 0\r\n1: 2 0\r\n2: 1 2',day),parsed)
+  assert.deepEqual(parseResults('1: - 3 2: - 0 3: 1 3',day).scores,[[1,3,3,1],[2,3,0,3]])
+  for(const bad of ['1: 2 1: 0','1: 2 3: 0','1: 2 2: 2','1: - 2: 2','1: 2 3 2: 0 2 3: 0 1','1: 2 1 2: 1'])assert.throws(()=>parseResults(bad,day))
+})
+test('16 players and double-digit row labels preserve all 120 pairs',()=>{
+  const line=Array.from({length:16},(_,i)=>(i+1)+': '+'0 '.repeat(i)+'2 '.repeat(15-i)).join('')
+  const result=parseResults(line,'2026-12-20')
+  assert.equal(result.scores.length,120)
+  assert.deepEqual(result.scores.at(-1),[15,16,2,0])
+})
