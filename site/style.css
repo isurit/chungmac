@@ -348,3 +348,5 @@ nav svg{display:none}
 .club .access button{font-size:18px;min-height:52px}
 .club .access .check{display:flex;align-items:center;min-height:44px}
 .club .access .check input{width:22px;height:22px}
+
+.club .access a{color:var(--accent);text-align:center;padding:10px;font-size:17px}

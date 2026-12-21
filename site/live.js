@@ -10,6 +10,7 @@ function unlock({$,notice},logout){
       required maxlength="4" placeholder="숫자 4자리"></label>
     <button class="primary">로그인</button>
     <button type="button" id="signout">로그아웃</button>
+    <a href="../">회원 화면으로</a>
   </form>`
   $('signout').onclick=logout
   const form=$('unlock'),input=form.querySelector('input')
@@ -50,7 +51,7 @@ export async function liveStore({$,notice}){
       sessionStorage.removeItem(storeKey)
       localStorage.removeItem(storeKey)
       localStorage.removeItem(remembered)
-      location.replace(home)
+      location.replace('../')
     }
   }
   const gate=(message='')=>{
@@ -58,7 +59,7 @@ export async function liveStore({$,notice}){
       <p>등록한 GitHub 계정으로 로그인해 주세요.</p>
       <label class="check"><input type="checkbox" id="remember">이 기기에서 로그인 유지</label>
       <small>개인 기기에서만 선택하세요. 다음부터 관리자 번호로 열 수 있습니다.</small>
-      <button class="primary" id="githubLogin">GitHub로 로그인</button></div>`
+      <button class="primary" id="githubLogin">GitHub로 로그인</button><a href="../">회원 화면으로</a></div>`
     $('remember').checked=storage===localStorage
     if(message)notice(message,true)
     $('githubLogin').onclick=async()=>{

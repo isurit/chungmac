@@ -30,3 +30,29 @@ test('only approved GitHub identity can read and update the live book',async t=>
   assert.equal((await write()).rows.length,1)
   assert.equal((await write()).rows.length,0)
 })
+
+test('public projection excludes private fields, future results and writes',async t=>{
+  const db=new PGlite()
+  t.after(()=>db.close())
+  await db.exec(`create role anon;create role authenticated;create schema auth;
+    create table auth.identities(user_id uuid,provider text,provider_id text);
+    create function auth.uid() returns uuid language sql as $$select null::uuid$$;`)
+  await db.exec(readFileSync('club.sql','utf8'))
+  await db.exec(readFileSync('public-report.sql','utf8'))
+  const {demoStore}=await import('./site/demo.js')
+  const {validate}=await import('./site/records.js')
+  const data=await demoStore('2024-06-30').read()
+  data.events.push({...data.events[0],day:'9999-12-31'})
+  for(const v of [data,data.rules,...data.members,...data.events,...data.plans,...data.events[0].entries,...data.events[0].matches])v.privateNote='secret'
+  data.members[0].paidYears=[2019]
+  await db.query('update public.club_book set data=$1',[JSON.stringify(data)])
+  await db.exec('set role anon')
+  const view=(await db.query('select * from public.club_report')).rows[0]
+  validate(view)
+  assert.equal(view.members.length,data.members.length)
+  assert.equal(view.events.length,data.events.length-1)
+  assert.doesNotMatch(JSON.stringify(view),/secret|privateNote|paidYears|dues|9999-12/)
+  assert.deepEqual(view.events[0].entries.map(e=>e.id),data.events[0].entries.map(e=>e.id))
+  await assert.rejects(db.query('select * from public.club_book'),/permission denied/)
+  await assert.rejects(db.query('delete from public.club_report'),/permission denied/)
+})

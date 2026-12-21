@@ -9,7 +9,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
   const panel=$('panel'),nav=$('nav')
   const demo=CM_DEMO
   const storage=cloud??(CM_DEMO?demoStore(today):await openStore())
-  let admin=!demo,login=false
+  let admin=!demo&&!cloud?.readOnly,login=false
   const auth=$('auth')
   const publicRoutes={home:'홈',schedule:'일정',members:'회원',records:'전적',stats:'통계'}
   const routes={...publicRoutes,rounds:'회차',dues:'회비'}
@@ -453,6 +453,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
   let reportPart='standings'
   function home(){
     const report=latestReport(book,today)
+    if(!report&&!admin)return upcoming()+`<div class="actions">${button('회원 '+book.members.filter(m=>m.active).length+'명 보기','tab','회원','primary')}</div><h2>최근 모임 결과</h2><p>아직 게시된 경기 결과가 없습니다.</p>`
     if(!report)return heading('최근 모임')+empty('지난 모임 기록이 없습니다.','출석과 경기 결과를 저장하면 여기에 표시됩니다.')+button('모임 일정','tab','일정')
     const {day,rows,cumulative,complete,awards,issued}=report
     const [,m,d]=day.split('-').map(Number)
@@ -838,17 +839,17 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     reset(exiting)
     if(login)$('demo-login').elements.namedItem('pin').focus()
   }
-  else if(cloud){
+  else if(cloud&&!cloud.readOnly){
     auth.hidden=false
-    auth.textContent='잠금'
+    auth.textContent='회원 화면'
     auth.setAttribute('aria-pressed','true')
     auth.onclick=()=>{
       if(busy||!warn())return
       if(drafts.size&&!confirm('잠그면 게시하지 않은 회차 초안이 사라집니다. 잠글까요?'))return
       dirty=false
-      location.reload()
+      location.replace('../'+(Object.values(publicRoutes).includes(tab)?location.hash:''))
     }
   }
-  else $('auth').insertAdjacentHTML('afterend','<small>이 브라우저에만 저장</small>')
+  else if(!cloud)$('auth').insertAdjacentHTML('afterend','<small>이 브라우저에만 저장</small>')
   reset(true)
 }

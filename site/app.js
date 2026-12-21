@@ -1,4 +1,5 @@
 import {startClub} from './club.js'
+import {validate} from './records.js'
 import {liveStore} from './live.js'
 const $=id=>document.getElementById(id)
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -21,7 +22,25 @@ const icons={
   '회차 추가':'M3 12a9 9 0 1 1 18 0 9 9 0 1 1-18 0ZM8 12h8m-4-4v8'
 }
 async function launch(){
-  const cloud=CM_URL?await liveStore({$,notice}):null
+  let cloud=null
+  if(CM_ADMIN){
+    window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+    document.querySelector('header .home').onclick=()=>{if(!$('nav').children.length)location.replace('../')}
+    cloud=await liveStore({$,notice})
+  }else if(CM_URL){
+    const auth=$('auth')
+    auth.hidden=false
+    auth.textContent='관리자'
+    auth.setAttribute('aria-pressed','false')
+    auth.onclick=()=>location.assign('live/'+location.hash)
+    window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+    const response=await fetch(CM_URL+'/rest/v1/club_report?select=version,members,events,plans,rules',{
+      headers:{apikey:CM_KEY},credentials:'omit',cache:'no-store'
+    })
+    if(!response.ok)throw Error('report unavailable')
+    const [report]=await response.json()
+    cloud={readOnly:true,read:()=>validate(report)}
+  }
   if(CM_URL&&!cloud)return
   await startClub({$,esc,notice,today,icons,table,cloud})
 }
