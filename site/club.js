@@ -43,7 +43,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
     if(!pair)return empty('비교할 회원이 없습니다.','')
     const {p,games,wins,losses,rate}=pair
     const menu=options(pairs.map(r=>[r.p.id,esc(r.p.name)+' · '+r.games.length+'경기']),p.id)
-    const title=`<div class="line"><h2>상대 전적</h2><select id="opponent" aria-label="상대 선택">${menu}</select></div>`
+    const title=`<div class="line"><h2>${admin?'상대 전적':'상대 선수'}</h2><select id="opponent" aria-label="상대 선택">${menu}</select></div>`
     if(!games.length)return title+empty('맞대결 기록이 없습니다.','상대가 기록된 경기만 집계합니다.')
     const totals=`<div class="versus">
       <div><b>${esc(m.name)}</b><strong>${wins}승</strong></div>
@@ -54,12 +54,12 @@ export async function startClub({$,esc,notice,today,icons,table}){
     </div>`
     return title+totals+table(['경기일','세트 스코어','결과'],games.map(g=>[
       fmt(g.day),g.for+' : '+g.against,`<b class="${g.won?'won':'lost'}">${g.won?'승':'패'}</b>`]))+
-      '<p>두 선수의 대진이 기록된 경기만 집계합니다.</p>'
+      (admin?'<p>두 선수의 대진이 기록된 경기만 집계합니다.</p>':'')
   }
   function historyFor(m){
     const records=book.events.filter(e=>e.entries.some(r=>r.id===m.id)).sort((a,b)=>b.day.localeCompare(a.day))
     if(!records.length)return '<p>저장한 출석 기록이 없습니다.</p>'
-    return `<h2>참석 기록 · ${records.length}회</h2>`+table(['날짜','승','패','점수'],records.map(e=>{
+    return `<h2>참석 기록 · ${records.length}회</h2>`+table(['날짜','승','패','포인트'],records.map(e=>{
       const row=e.entries.find(r=>r.id===m.id)
       return [admin?button(fmt(e.day),'visit',e.day):fmt(e.day),row.w,row.l,points(e,row)]
     }))
@@ -127,7 +127,9 @@ export async function startClub({$,esc,notice,today,icons,table}){
   function people(){
     const query=$('query').value.trim().toLowerCase()
     const list=sorted().filter(m=>(admin||m.active)&&(filter==='전체'||m.active===(filter==='활동'))&&m.name.toLowerCase().includes(query))
-    $('people').innerHTML=list.map(m=>`<div class="line row"><span><b>${esc(m.name)}</b> <small>${m.division}부 ${m.active?'':' · 휴면'}</small></span>${button('상세','profile',m.id)}${admin?button('수정','edit',m.id):''}</div>`).join('')||
+    $('people').innerHTML=list.map(m=>!admin?
+      button(`<span><b>${esc(m.name)}</b> <small>${m.division}부</small></span><span>기록 보기 <span aria-hidden="true">›</span></span>`,'profile',m.id,'member-link'):
+      `<div class="line row"><span><b>${esc(m.name)}</b> <small>${m.division}부 ${m.active?'':' · 휴면'}</small></span>${button('상세','profile',m.id)}${button('수정','edit',m.id)}</div>`).join('')||
       (book.members.length?empty('조건에 맞는 회원이 없습니다.','이름이나 회원 상태를 확인하세요.'):empty('첫 회원을 등록해 주세요.','등록한 회원은 모임 출석부에 자동으로 표시됩니다.'))
   }
   // A draft lives in this demo session. Only published events feed the member views.
@@ -384,6 +386,8 @@ export async function startClub({$,esc,notice,today,icons,table}){
       notice('결과를 게시했습니다.')
     }
   }
+  const resultColumns=()=>admin?['승','패']:['승패']
+  const resultCells=r=>admin?[r.w,r.l]:[r.w+'승 '+r.l+'패']
   function stats(){
     const years=[...new Set([today.slice(0,4),...book.events.map(e=>e.day.slice(0,4))])].sort().reverse()
     if(!years.includes(year))year=years[0]
@@ -396,8 +400,8 @@ export async function startClub({$,esc,notice,today,icons,table}){
     return top+`<div class="leaders"><div>참석왕 <strong>${names(attendance)}</strong>${attendance[0].count}회</div>
       <div>최고 승률 <strong>${names(best)||'해당 회원 없음'}</strong>${best.length?pct(best[0].rate):''}</div></div>
       <p>모임 ${events.length}회 · 최고 승률은 ${book.rules.min}경기 이상 참가한 회원 중 선정</p>
-      <div class="line"><h2>회원별 기록</h2><select id="sort" aria-label="정렬">${options([['points','포인트순'],['count','출석순'],['rate','승률순'],['w','승수순']],sort)}</select></div>`+
-      table(['회원','출석','승','패','승률','점수'],rows.map(r=>[esc(r.name),r.count,r.w,r.l,pct(r.rate),r.points]))
+      <div class="line"><h2>회원별 기록</h2><select id="sort" aria-label="정렬">${options([['points','포인트순'],['count','참석순'],['rate','승률순'],['w','승수순']],sort)}</select></div>`+
+      table(['회원','참석',...resultColumns(),'승률','포인트'],rows.map(r=>[esc(r.name),r.count,...resultCells(r),pct(r.rate),r.points]))
   }
   let player=''
   function memberDetail(m){
@@ -421,7 +425,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
     const current=players.find(m=>m.id===player)||players[0]
     if(!current)return empty('등록된 회원이 없습니다.','')
     player=current.id
-    return heading('전적',`<select id="player" aria-label="회원 선택">${options(players.map(m=>[m.id,esc(m.name)+' · '+m.division+'부']),player)}</select>`)+
+    return heading(admin?'전적':'기준 선수',`<select id="player" aria-label="회원 선택">${options(players.map(m=>[m.id,esc(m.name)+' · '+m.division+'부']),player)}</select>`)+
       `<section id="comparison">${comparison(current)}</section>`
   }
   let profile='',opponent=''
@@ -446,6 +450,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
         <label>모임 이름 (선택)<input name="title" maxlength="40" placeholder="청맥 모임" value="${esc(plan?.title||'')}"></label>
         ${primary('일정 저장')}</form>`+(plan?button('일정 삭제','deletePlan',plan.day,'danger'):'')
   }
+  let reportPart='standings'
   function home(){
     const report=latestReport(book,today)
     if(!report)return heading('최근 모임')+empty('지난 모임 기록이 없습니다.','출석과 경기 결과를 저장하면 여기에 표시됩니다.')+button('모임 일정','tab','일정')
@@ -455,10 +460,25 @@ export async function startClub({$,esc,notice,today,icons,table}){
     const awardsList=awards.map(a=>`<div><dt>${a.title}</dt><dd><b>${a.names.map(esc).join(', ')}</b><small>${esc(a.note)}</small></dd></div>`).join('')
     const num=n=>n.toLocaleString('ko-KR')
     const diff=n=>n>0?'+'+n:n
-    const podium=table(['순위','회원','승','패',...(complete?['득실']:[]),'획득 P'],
-      rows.map(r=>[r.rank===1?'<span class="winner">1</span>':r.rank??'–',esc(r.name),r.w,r.l,...(complete?[diff(r.d)]:[]),num(r.gain)]))
-    const ledger=table(['순위','회원','참석','이번 모임','누적 P'],
+    const podium=table(['순위','회원',...resultColumns(),...(complete?['득실']:[]),admin?'획득 P':'포인트'],
+      rows.map(r=>[r.rank===1?'<span class="winner">1</span>':r.rank??'–',esc(r.name),...resultCells(r),...(complete?[diff(r.d)]:[]),num(r.gain)]))
+    const ledger=table(['순위','회원','참석',admin?'이번 모임':'이번',admin?'누적 P':'누적'],
       cumulative.map(r=>[r.rank,esc(r.name),r.count+'회',r.gain?'+'+num(r.gain):'–',num(r.total)]))
+    if(!admin){
+      const parts=[['standings','순위표'],['balances','전체 포인트'],['awards','수상자']]
+      const choices=parts.map(([id,label])=>`<button type="button" data-do="report" data-id="${id}" aria-pressed="${reportPart===id}">${label}</button>`).join('')
+      const content={
+        standings:podium+`<p>${complete?'승수가 같으면 맞대결 결과와 세트 득실 등을 반영합니다.':'승수가 많고 패수가 적은 순입니다. 승패가 같으면 공동 순위입니다.'}</p>`,
+        balances:'<p>첫 모임부터 '+fmt(day)+'까지 · 회원 '+cumulative.length+'명</p>'+ledger,
+        awards:awardsList?'<dl>'+awardsList+'</dl>':'<p>모든 경기 결과가 있어야 수상자를 정할 수 있습니다.</p>'
+      }
+      return `<article class="report">
+        <h1>${m}월 ${d}일 (${weekday}) 모임</h1>
+        <p>${rows.length}명 참석${complete?' · '+(rows.length*(rows.length-1)/2)+'경기':''} · 총 ${num(issued)}포인트</p>
+        <div class="report-parts" role="group" aria-label="모임 결과">${choices}</div>
+        <section id="${reportPart}" aria-live="polite">${content[reportPart]}</section>
+      </article>`
+    }
     return `<article class="report">
       <h1>${m}월 ${d}일 (${weekday}) 모임</h1>
       <p>${rows.length}명 참석${complete?' · '+(rows.length*(rows.length-1)/2)+'경기':''} · 총 ${num(issued)}P 지급</p>
@@ -483,6 +503,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
       <p>시연용 화면입니다. 실제 비밀번호나 개인정보를 입력하지 마세요.</p>`
   }
   function render(){
+    document.body.classList.toggle('reader',!admin)
     document.body.dataset.tab=tab
     document.body.classList.add('club')
     if(demo){
@@ -515,12 +536,12 @@ export async function startClub({$,esc,notice,today,icons,table}){
     for(const id of ['query','duesSearch','duesScope','duesStatus']){
       if($(id))controls[id]=$(id).value
     }
-    return {tab,profile,edit,login,planning,selected,year,half,sort,filter,player,opponent,
+    return {tab,reportPart,profile,edit,login,planning,selected,year,half,sort,filter,player,opponent,
       duesYear,controls,scroll:window.scrollY}
   }
   function remember(){frames[cursor]=snapshot()}
   function key(view){
-    return [view.tab,view.profile,view.edit,view.login,view.planning,view.tab==='회차'?view.selected:''].join('|')
+    return [view.tab,view.tab==='홈'?view.reportPart:'',view.profile,view.edit,view.login,view.planning,view.tab==='회차'?view.selected:''].join('|')
   }
   function reset(replace=false){
     if(!replace&&key(frames[cursor])!==key(snapshot())){
@@ -534,7 +555,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
     remember()
   }
   function restore(view){
-    ;({tab,profile,edit,login,planning,selected,year,half,sort,filter,player,opponent,duesYear}=view)
+    ;({tab,reportPart,profile,edit,login,planning,selected,year,half,sort,filter,player,opponent,duesYear}=view)
     if(!admin){edit='';planning='';filter='전체';if(!visibleTabs().includes(tab))tab='홈'}
     if(admin)login=false
     if(edit&&edit!=='new'&&!book.members.some(m=>m.id===edit))edit=''
@@ -614,6 +635,13 @@ export async function startClub({$,esc,notice,today,icons,table}){
     }finally{busy=false;panel.inert=nav.inert=false}
   }
   async function handle(action,id,period){
+    if(action==='report'&&!admin&&tab==='홈'){
+      if(id===reportPart)return
+      reportPart=id
+      reset()
+      requestAnimationFrame(()=>panel.querySelector('.report-parts [aria-pressed=true]')?.focus({preventScroll:true}))
+      return
+    }
     if(action==='jump'){
       if(id==='top')window.scrollTo(0,0)
       else $(id).scrollIntoView({block:'start'})
@@ -677,6 +705,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
     }
     if(action==='tab'){
       if(!visibleTabs().includes(id)||!warn())return
+      if(id==='홈')reportPart='standings'
       if(id==='회비'){
         if(tab==='회비')return
         duesYear=currentYear

@@ -275,3 +275,51 @@ nav svg{display:none}
 #gameEditor button{padding:4px}
 #gameEditor [aria-pressed=true]{color:var(--accent);background:var(--selection);border-color:var(--accent)}
 .club .savebar{z-index:3}
+
+/* Member views */
+.reader{font-size:1.125rem;--muted:#505963}
+@media(prefers-color-scheme:dark){.reader{--muted:#adb7c2}}
+.reader header .home{font-size:1.625rem}
+.reader #auth{font-size:1rem;padding-inline:12px}
+.reader #panel h1,.reader #panel .report h1{font-size:1.75rem}
+.reader #panel h2,.reader #panel .personal~h2{font-size:1.375rem}
+.reader #panel p,.reader #panel .report table+p,.reader #panel small,.reader .versus span,
+.reader .personal div,.reader .leaders div,.reader #panel label{font-size:1rem;line-height:1.55}
+.reader #panel :is(select,input,button){font-size:1.125rem;min-height:50px}
+.reader #panel :is(select,input){padding-inline:10px}
+.reader #panel .row,.reader .leaders strong,.reader .personal b{font-size:1.1875rem}
+.reader .leaders div{grid-template-columns:auto 1fr auto;gap:12px}
+.reader .personal{grid-template-columns:1.15fr 1fr 1fr}
+.reader .personal b{line-height:1.4}
+.reader #panel .plan small{margin-left:0;font-size:1.125rem}
+.reader .member-link{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:15px 4px;background:transparent;border:0;border-radius:0;border-bottom:1px solid var(--line);text-align:left}
+.reader .member-link:hover{background:var(--panel)}
+.reader .member-link b{font-size:1.25rem}
+.reader .member-link small{margin-left:6px;font-weight:400}
+.reader .member-link>span:last-child{flex:none;color:var(--accent);font-size:1.0625rem}
+.reader .report-parts{display:grid;grid-template-columns:1fr 1.45fr 1fr;gap:4px;margin:20px 0 14px}
+.reader #panel .report-parts button{padding:8px 2px;font-size:1.0625rem}
+.reader .report-parts [aria-pressed=true]{color:var(--accent-contrast);background:var(--accent);border-color:var(--accent)}
+.reader .report dl div{display:block;padding:18px 4px}
+.reader .report dt{font-size:1.125rem;margin-bottom:6px}
+.reader .report dd b{font-size:1.25rem}
+.reader #panel :is(th,td){font-size:1.125rem;padding:12px 3px;line-height:1.5;max-width:none;word-break:keep-all}
+.reader #panel th{font-size:1rem;font-weight:700}
+.reader #panel td:first-child{color:var(--text)}
+.reader #panel .report td:first-child{color:var(--accent)}
+.reader #panel .report tbody td:nth-child(2){font-weight:700}
+.reader #panel .versus b{font-size:1.25rem}
+.reader #panel .versus strong{font-size:1.875rem}
+.reader .versus{padding:18px 8px}
+.reader footer:not(:has(a)){display:none}
+@media(max-width:600px){
+  .reader nav button,.reader nav button:hover{font-size:1rem;gap:3px}
+  .reader #panel{padding-bottom:32px}
+  .reader #panel .report h1{margin-top:10px}
+  .reader #panel .report th,.reader #panel .report td{padding-inline:2px}
+}
+@media(max-width:359px){
+  .reader #panel :is(th,td){padding-inline:2px;font-size:1.0625rem}
+  .reader #panel th{font-size:1rem}
+  .reader #panel .personal b{font-size:1.0625rem}
+}
