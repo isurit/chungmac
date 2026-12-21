@@ -156,3 +156,14 @@ nav svg{display:none}
 .club #panel table:has([data-do="visit"]) td:first-child{max-width:none}
 .club [data-do="visit"]{padding:4px 8px;color:#1645bc}
 .club .danger{margin-top:16px}
+.club #mode:not([hidden]){display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 8px;color:#526380;font-size:13px;margin-bottom:16px}
+.club #mode b{color:#1748ca}
+.club #mode.managing b{color:#a23512}
+.club #query{width:100%;margin-bottom:12px}
+.club .filters #query{margin-bottom:0}
+.club .upcoming{margin-top:28px}
+.club #panel>.line:has(+p){margin-bottom:4px}
+.club #panel>.line+p{margin-top:0}
+.club #demo-login{max-width:420px}
+.club #demo-login input{letter-spacing:.3em}
+@media(max-width:360px){.club #mode:not([hidden]){font-size:12px}}

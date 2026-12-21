@@ -1,12 +1,20 @@
+import {demoStore,demoPin,samplePicture} from './demo.js'
 import {points,summary,validDay,validate} from './records.js'
 import {imageBlob,openStore} from './storage.js'
 
 export async function startClub({$,esc,notice,today,schedule,icons,table,next,date}){
   const panel=$('panel'),nav=$('nav')
-  const storage=await openStore()
+  const demo=CM_DEMO
+  const storage=CM_DEMO?demoStore(today):await openStore()
+  let admin=!demo,login=false
+  const auth=$('auth')
   const routes={schedule:'일정',members:'회원',weekly:'주간',stats:'통계',album:'앨범'}
   const initial=location.hash.slice(1)
   let book=await storage.read(),tab=Object.hasOwn(routes,initial)?routes[initial]:'일정',edit='',selected=today,year=today.slice(0,4),half=0,sort='points'
+  if(demo){
+    selected=book.events[0].day
+    year=selected.slice(0,4)
+  }
   let filter='전체',photos=[],photo='',photoDay=today,urls=[],busy=false,dirty=false
   const button=(text,action,id='',cls='')=>`<button type="button" data-do="${action}" data-id="${id}" class="${cls}">${text}</button>`
   const primary=text=>`<button class="primary">${text}</button>`
@@ -21,9 +29,8 @@ export async function startClub({$,esc,notice,today,schedule,icons,table,next,da
   const empty=(title,body)=>`<div class="blank"><strong>${title}</strong><p>${body}</p></div>`
   const tools=()=>`<details><summary>배점과 통계 기준</summary>
     <form id="rules">${number('attendance','출석 1회당 점수',book.rules.attendance)}${number('win','1승당 점수',book.rules.win)}${number('min','최고 승률 최소 경기 수',book.rules.min,1)}
-    ${primary('기준 저장')}</form><p>배점은 새 모임부터 적용합니다. 최소 경기 수는 모든 기간의 통계에 적용합니다.</p></details>
-    <details><summary>기록 백업 및 복원</summary><p>회원과 주간 기록, 배점을 포함합니다. 사진은 별도로 보관하세요. 브라우저 데이터를 지우면 이 기기의 기록이 사라집니다.</p>
-    ${button('백업 내려받기','backup')}<form id="restore"><label>백업 선택<input type="file" name="file" accept="application/json,.json" required></label>${primary('복원')}</form></details>`
+    ${primary('기준 저장')}</form><p>배점은 새 모임부터 적용합니다. 최소 경기 수는 모든 기간의 통계에 적용합니다.</p></details>`+(demo?'':`<details><summary>기록 백업 및 복원</summary><p>회원과 주간 기록, 배점을 포함합니다. 사진은 별도로 보관하세요. 브라우저 데이터를 지우면 이 기기의 기록이 사라집니다.</p>
+    ${button('백업 내려받기','backup')}<form id="restore"><label>백업 선택<input type="file" name="file" accept="application/json,.json" required></label>${primary('복원')}</form></details>`)
   function historyFor(m){
     const records=book.events.filter(e=>e.entries.some(r=>r.id===m.id)).sort((a,b)=>b.day.localeCompare(a.day))
     if(!records.length)return '<p>저장한 출석 기록이 없습니다.</p>'
@@ -34,6 +41,8 @@ export async function startClub({$,esc,notice,today,schedule,icons,table,next,da
   }
   function members(){
     const m=book.members.find(p=>p.id===edit)
+    if(!admin)return heading('회원 명단',`<small>활동 회원 ${book.members.filter(m=>m.active).length}명</small>`)+
+      '<input type="search" id="query" placeholder="이름 검색" aria-label="이름 검색"><div id="people"></div>'
     if(edit)return heading(m?'회원 수정':'회원 추가',button('취소','cancel'))+`<form id="person">
       <label>회원 이름<input name="name" required maxlength="40" autocomplete="off" value="${esc(m?.name||'')}"></label>
       <label>부수<select name="division">${options(Array.from({length:11},(_,i)=>[i+1,(i+1)+'부']),m?.division||6)}</select></label>
@@ -48,14 +57,24 @@ export async function startClub({$,esc,notice,today,schedule,icons,table,next,da
   }
   function people(){
     const query=$('query').value.trim().toLowerCase()
-    const list=sorted().filter(m=>(filter==='전체'||m.active===(filter==='활동'))&&m.name.toLowerCase().includes(query))
-    $('people').innerHTML=list.map(m=>`<div class="line row"><span><b>${esc(m.name)}</b> <small>${m.division}부 ${m.active?'':' · 휴면'}</small></span>${button('수정','edit',m.id)}</div>`).join('')||
+    const list=sorted().filter(m=>(admin||m.active)&&(filter==='전체'||m.active===(filter==='활동'))&&m.name.toLowerCase().includes(query))
+    $('people').innerHTML=list.map(m=>`<div class="line row"><span><b>${esc(m.name)}</b> <small>${m.division}부 ${m.active?'':' · 휴면'}</small></span>${admin?button('수정','edit',m.id):button('전적','profile',m.id)}</div>`).join('')||
       (book.members.length?empty('조건에 맞는 회원이 없습니다.','이름이나 회원 상태를 확인하세요.'):empty('첫 회원을 등록해 주세요.','등록한 회원은 주간 출석부에 자동으로 표시됩니다.'))
   }
   function weekly(){
     const entries=new Map((event()?.entries||[]).map(row=>[row.id,row]))
     const members=sorted().filter(m=>m.active||entries.has(m.id))
     const days=book.events.map(e=>e.day).sort().reverse()
+    if(!admin){
+      if(!days.length)return heading('주간 기록')+empty('모임 기록이 없습니다.','다음 기록을 기다려 주세요.')
+      if(!event())selected=days[0]
+      const session=event()
+      const names=new Map(book.members.map(m=>[m.id,m.name]))
+      const rows=[...session.entries].sort((a,b)=>b.w-a.w||a.l-b.l)
+      return heading('주간 기록',`<select id="history" aria-label="모임 선택">${options(days.map(d=>[d,fmt(d)]),selected)}</select>`)+
+        `<p>${rows.length}명 출석 · 출석 ${session.attendance}점 · 1승 ${session.win}점</p>`+
+        table(['회원','승','패','승률','점수'],rows.map(r=>[esc(names.get(r.id)),r.w,r.l,pct(r.w+r.l?r.w/(r.w+r.l):null),points(session,r)]))
+    }
     const top=heading('주간 기록')+`<div class="filters"><label>모임 날짜<input id="day" type="date" required value="${selected}"></label>
       <label>저장한 모임<select id="history">${options([['','날짜 선택'],...days.map(d=>[d,fmt(d)])],selected)}</select></label></div>`
     if(!members.length)return top+empty('활동 회원이 없습니다.','회원 메뉴에서 활동 회원을 등록하세요.')+button('회원 관리','tab','회원')
@@ -85,7 +104,7 @@ export async function startClub({$,esc,notice,today,schedule,icons,table,next,da
     const {rows,events,attendance,best}=summary(book,year,half)
     const top=heading('기간별 통계')+`<div class="filters"><select id="year" aria-label="연도">${options(years.map(y=>[y,y+'년']),year)}</select>
       <select id="half" aria-label="기간">${options([[0,'연간'],[1,'상반기'],[2,'하반기']],half)}</select></div>`
-    if(!rows.length)return top+empty('이 기간에 기록한 모임이 없습니다.','주간 메뉴에서 출석과 승패를 저장하세요.')
+    if(!rows.length)return top+empty('이 기간에 기록한 모임이 없습니다.',admin?'주간 메뉴에서 출석과 승패를 저장하세요.':'다른 기간을 선택해 주세요.')
     const names=list=>list.map(m=>esc(m.name)).join(', ')
     rows.sort((a,b)=>(b[sort]??-1)-(a[sort]??-1)||b.count-a.count||b.w-a.w)
     return top+`<div class="leaders"><div>참석왕 <strong>${names(attendance)}</strong>${attendance[0].count}회</div>
@@ -101,24 +120,53 @@ export async function startClub({$,esc,notice,today,schedule,icons,table,next,da
       return `<img loading="lazy" alt="${esc(p.caption||p.day+' 모임 사진')}" src="${url}">`
     }
     const p=photos.find(item=>item.id===photo)
-    if(p)return heading(fmt(p.day),button('앨범으로','view'))+`<div class="photo">${img(p)}<p>${esc(p.caption)}</p></div>`+button('사진 삭제','erase',p.id,'danger')
-    return heading('포토 앨범')+`<form id="upload"><label>촬영일<input name="day" type="date" required value="${photoDay}"></label>
+    if(p)return heading(fmt(p.day),button('앨범으로','view'))+`<div class="photo">${img(p)}<p>${esc(p.caption)}</p></div>`+(admin?button('사진 삭제','erase',p.id,'danger'):'')
+    return heading('포토 앨범',demo&&admin?button('예시 사진 추가','sample','','primary'):'')+
+      (demo?(photos.length?'<p>탁구 일러스트로 꾸민 데모 앨범입니다.</p>':'<p>등록된 사진이 없습니다.</p>'):`<form id="upload"><label>촬영일<input name="day" type="date" required value="${photoDay}"></label>
       <label>사진 설명<input name="caption" maxlength="100" placeholder="선택 사항"></label>
       <label>사진 선택<input type="file" name="images" accept="image/jpeg,image/png,image/webp" multiple required></label>${primary('사진 추가')}</form>
-      <p>이 브라우저에만 축소본을 저장합니다. 원본은 따로 보관하세요.</p>`+
+      <p>이 브라우저에만 축소본을 저장합니다. 원본은 따로 보관하세요.</p>`)+
       [...new Set(photos.map(p=>p.day))].sort().reverse().map(d=>`<h2>${fmt(d)}</h2><div class="gallery">${photos.filter(p=>p.day===d).map(p=>button(img(p),'view',p.id)).join('')}</div>`).join('')
+  }
+  let profile=''
+  function home(){
+    if(!demo)return schedule()
+    const latest=[...book.events].sort((a,b)=>b.day.localeCompare(a.day))[0]
+    if(!latest)return schedule()
+    const names=new Map(book.members.map(m=>[m.id,m.name]))
+    const top=[...latest.entries].sort((a,b)=>b.w-a.w||a.l-b.l).slice(0,3)
+    return heading('최근 모임',button('전체 기록','visit',latest.day))+
+      `<p>${fmt(latest.day)} · ${latest.entries.length}명 출석</p>`+
+      table(['회원','승','패','점수'],top.map(r=>[esc(names.get(r.id)),r.w,r.l,points(latest,r)]))+
+      '<div class="upcoming">'+schedule()+'</div>'
+  }
+  function loginView(){
+    return heading('관리자 모드')+`<form id="demo-login" autocomplete="off">
+      <label>데모 비밀번호<input name="pin" type="password" autocomplete="off" inputmode="numeric" maxlength="4" required></label>
+      ${primary('관리자 모드로 전환')}${button('취소','exitLogin')}</form>
+      <p>시연용 화면입니다. 실제 비밀번호나 개인정보를 입력하지 마세요.</p>`
   }
   function render(){
     urls.forEach(url=>URL.revokeObjectURL(url));urls=[]
     history.replaceState(null,'','#'+Object.keys(routes).find(k=>routes[k]===tab))
     document.body.dataset.tab=tab
     document.body.classList.add('club')
-    document.querySelector('.poster').hidden=tab!=='일정'
+    if(demo){
+      auth.hidden=false
+      auth.textContent=login?'취소':admin?'관리자 종료':'관리자'
+      $('mode').hidden=false
+      $('mode').className=admin?'managing':''
+      $('mode').innerHTML=`<b>데모 · ${admin?'관리자':'일반 회원'}</b><span>새로고침하면 초기화됩니다</span>`
+    }
+    document.querySelector('.poster').hidden=login||tab!=='일정'
     $('headline').innerHTML=`<b>${next.slice(0,4)}년 · 다음 정기전</b><h1>${date(next)}</h1><span>매월 네 번째 토요일</span>`
     const tabs=['일정','회원','주간','통계','앨범']
     nav.innerHTML=tabs.map(t=>button(`<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="${icons[t]}"/></svg>`+t,'tab',t)).join('')
     nav.children[tabs.indexOf(tab)].setAttribute('aria-current','page')
-    panel.innerHTML=({일정:schedule,회원:members,주간:weekly,통계:stats,앨범:album})[tab]()
+    const member=book.members.find(m=>m.id===profile)
+    panel.innerHTML=login?loginView():member?
+      heading(esc(member.name),button('회원 목록','profile'))+historyFor(member):
+      ({일정:home,회원:members,주간:weekly,통계:stats,앨범:album})[tab]()
     if($('people'))people()
     if($('weekly'))totals()
     dirty=false
@@ -135,7 +183,7 @@ export async function startClub({$,esc,notice,today,schedule,icons,table,next,da
     book=await storage.write(data,book.rev)
     edit=''
     reset()
-    notice('이 브라우저에 저장했습니다.')
+    notice(demo?'데모에 반영했습니다.':'이 브라우저에 저장했습니다.')
   }
   async function perform(fn){
     if(busy)return
@@ -149,14 +197,22 @@ export async function startClub({$,esc,notice,today,schedule,icons,table,next,da
     }finally{busy=false;panel.inert=nav.inert=false}
   }
   async function handle(action,id){
+    if(demo&&['restore','upload','backup'].includes(action))return
+    if(!admin&&!['profile','tab','visit','view','exitLogin'].includes(action))return
+    if(action==='exitLogin'){login=false;reset();return}
+    if(action==='profile'){profile=id;reset();return}
+    if(action==='sample'){
+      await storage.album([samplePicture(photos.length,today,'새 모임 사진')])
+      photos=await storage.photos();reset();return
+    }
     if(action==='visit'){
       if(!warn())return
-      selected=id;tab='주간';edit='';reset()
+      profile='';selected=id;tab='주간';edit='';reset()
     }else if(action==='tab'){
       if(!warn())return
       if(id==='앨범')photos=await storage.photos()
       else photos=[]
-      tab=id;edit='';photo='';reset()
+      profile='';login=false;tab=id;edit='';photo='';reset()
     }else if(action==='edit'||action==='cancel'){
       if(!warn())return
       edit=id;reset()
@@ -192,7 +248,7 @@ export async function startClub({$,esc,notice,today,schedule,icons,table,next,da
   })
   panel.addEventListener('input',e=>{
     if(e.target.id==='query')return people()
-    if(e.target.form)dirty=true
+    if(e.target.form&&!login)dirty=true
     if(e.target.form?.id==='weekly')totals()
   })
   panel.addEventListener('change',e=>{
@@ -215,6 +271,16 @@ export async function startClub({$,esc,notice,today,schedule,icons,table,next,da
     e.preventDefault()
     const form=e.target,fields=new FormData(form),v=Object.fromEntries(fields)
     perform(async()=>{
+      if(demo&&login&&form.id==='demo-login'){
+        if(v.pin!==demoPin){
+          form.reset()
+          notice('데모 비밀번호가 맞지 않습니다.',true)
+          return
+        }
+        admin=true;login=false;profile='';tab='회원';reset()
+        return
+      }
+      if(!admin||demo&&['restore','upload'].includes(form.id))return
       if(form.id==='person'){
         const name=v.name.trim()
         if(!name||book.members.some(m=>m.id!==edit&&m.name.toLowerCase()===name.toLowerCase()))return notice('이름을 입력하고 동명이인은 구분해 주세요.',true)
@@ -253,6 +319,14 @@ export async function startClub({$,esc,notice,today,schedule,icons,table,next,da
   })
   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}})
   if(tab==='앨범')photos=await storage.photos()
-  $('auth').insertAdjacentHTML('afterend','<small>이 브라우저에만 저장</small>')
+  if(demo)auth.onclick=()=>{
+    if(busy||!warn())return
+    edit='';profile='';photo='';filter='전체'
+    if(admin)admin=false
+    else login=!login
+    reset()
+    if(login)$('demo-login').elements.namedItem('pin').focus()
+  }
+  else $('auth').insertAdjacentHTML('afterend','<small>이 브라우저에만 저장</small>')
   render()
 }

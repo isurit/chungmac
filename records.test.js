@@ -24,3 +24,16 @@ test('half-year boundaries, tied leaders, minimum, historic awards and invalid i
   entries[1].w=-1
   assert.throws(()=>validate(b))
 })
+
+test('demo always starts with independent fixtures and no persisted edits',async()=>{
+  const {demoStore}=await import('./site/demo.js')
+  const demo=demoStore('2026-12-21')
+  const b=validate(demo.read())
+  assert.equal(b.events.length,10)
+  assert.equal(b.members.length,12)
+  assert.equal(demo.photos().length,6)
+  for(const e of b.events)assert.equal(e.entries.reduce((sum,p)=>sum+p.w-p.l,0),0)
+  b.members[0].name='가상 변경'
+  demo.write(b)
+  assert.notEqual(demoStore('2026-12-21').read().members[0].name,'가상 변경')
+})
