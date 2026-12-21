@@ -139,7 +139,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
       `<p>Stringify에서 복사한 점수를 붙여넣으세요. 미입력 칸은 기존 점수를 유지합니다.</p>
       <form id="transfer"><label>회차 날짜<input id="transferDay" type="date" value="${selected}" required></label>
       <textarea id="transferText" aria-label="경기 결과" placeholder="1: 2 0&#10;2: 1 2&#10;3: 2 0" required maxlength="20000" spellcheck="false" autocomplete="off"></textarea>
-      <div id="mapping" aria-live="polite"></div><div class="savebar"><button class="primary" disabled>한 번에 입력</button></div></form>`
+      <div id="mapping" class="score-board" aria-live="polite"></div><div class="savebar"><button class="primary" disabled>한 번에 입력</button></div></form>`
   }
   function transferBase(day){
     return drafts.get(day)||(published(day)?draftFrom(published(day)):null)
@@ -150,6 +150,31 @@ export async function startClub({$,esc,notice,today,icons,table}){
     if(base?.ids.length&&base.target!==data.target)return {data,warning:'이 회차는 '+gameLabel(base.target)+'입니다. 점수표와 날짜를 확인하세요.'}
     if(base?.ids.length&&base.ids.length!==data.count)return {data,warning:'이 회차는 '+base.ids.length+'명, 점수표는 '+data.count+'명입니다. 날짜나 참석자를 확인하세요.'}
     return {data,base}
+  }
+  function scoreTable(grid,target,changed,labels){
+    const numbers=grid.map((_,i)=>i+1)
+    const rows=grid.map((row,i)=>{
+      const cells=row.map((value,j)=>{
+        if(i===j)return '<td class="self" aria-label="본인"></td>'
+        const style=[value===target?'won':'',changed(i,j)?'different':''].join(' ')
+        return `<td><button type="button" data-cell="${i}-${j}" class="${style}" aria-label="${i+1}번 대 ${j+1}번, ${value===null?'미입력':value+'세트'}">${value??'–'}</button></td>`
+      }).join('')
+      return `<tr><th scope="row">${labels?.[i]??i+1}</th>${cells}</tr>`
+    }).join('')
+    return `<div class="score-scroll"><table aria-label="${labels?'결과 입력 점수표':'붙여넣은 점수표'}" >
+        <thead><tr><th scope="col">번호</th>${numbers.map(n=>`<th scope="col">${n}</th>`).join('')}</tr></thead>
+        <tbody>${rows}</tbody></table></div>`
+  }
+  function bindScores(area,onPick){
+    const table=area.querySelector("table")
+    table.onclick=e=>{
+      const cell=e.target.closest('[data-cell]')
+      if(!cell)return
+      const [i,j]=cell.dataset.cell.split('-').map(Number)
+      table.querySelectorAll('.picked').forEach(el=>el.classList.remove('picked'))
+      for(const [r,c] of [[i+1,j+1],[j+1,i+1],[i+1,0],[0,j+1]])table.rows[r].cells[c].classList.add('picked')
+      onPick(i,j)
+    }
   }
   function previewTransfer(){
     const submit=$('transfer').querySelector('.savebar button')
@@ -163,40 +188,23 @@ export async function startClub({$,esc,notice,today,icons,table}){
     const {day,target,count,scores}=data
     const members=new Map([...book.members,...(base?.guests||[])].map(m=>[m.id,m.name]))
     const {grid,wins,losses,previous,changed}=scorePreview(data,base)
-    const numbers=grid.map((_,i)=>i+1)
     const name=i=>members.get(base?.ids[i])||''
     const changes=scores.filter(([a,b])=>changed(a-1,b-1)).length
-    const rows=grid.map((row,i)=>{
-      const cells=row.map((value,j)=>{
-        if(i===j)return '<td class="self" aria-label="본인"></td>'
-        const style=[value===target?'won':'',changed(i,j)?'different':''].join(' ')
-        return `<td><button type="button" data-cell="${i}-${j}" class="${style}" aria-label="${i+1}번 대 ${j+1}번, ${value===null?'미입력':value+'세트'}">${value??'–'}</button></td>`
-      }).join('')
-      return `<tr><th scope="row">${i+1}</th>${cells}</tr>`
-    }).join('')
     area.innerHTML=`<div class="line"><strong>점수표</strong><small>${count}명 · ${scores.length}/${gameCount(count)}경기</small></div>
       <p>${fmt(day)} · ${gameLabel(target)}</p>
       ${warning?'<p class="changed-note">'+esc(warning)+'</p>':''}
-      <div class="score-scroll"><table aria-label="붙여넣은 점수표">
-        <thead><tr><th scope="col">번호</th>${numbers.map(n=>`<th scope="col">${n}</th>`).join('')}</tr></thead>
-        <tbody>${rows}</tbody></table></div>
+      ${scoreTable(grid,target,changed)}
       <p id="scorePair" role="status">칸을 누르면 두 선수의 점수를 함께 볼 수 있습니다.</p>
       ${changes?`<p class="changed-note">기존 점수와 다른 ${changes}경기에 주황색 밑줄을 표시했습니다.</p>`:''}
       <details><summary>선수별 승패${base?.ids.length?' · 참석 순서':''}</summary>
       <p>${warning?'붙여넣은 점수만 집계했습니다.':base?.ids.length?'기존 참석 순서대로 입력합니다.':'명단이 없어 번호로 임시 선수를 만듭니다.'}</p>
       ${wins.map((w,i)=>`<div class="line row"><b>${i+1}번 ${esc(name(i))}</b><span>${w}승 ${losses[i]}패</span></div>`).join('')}</details>`
-    const table=area.querySelector('table')
-    table.onclick=e=>{
-      const cell=e.target.closest('[data-cell]')
-      if(!cell)return
-      const [i,j]=cell.dataset.cell.split('-').map(Number)
-      table.querySelectorAll('.picked').forEach(el=>el.classList.remove('picked'))
-      for(const [r,c] of [[i+1,j+1],[j+1,i+1],[i+1,0],[0,j+1]])table.rows[r].cells[c].classList.add('picked')
+    bindScores(area,(i,j)=>{
       const pair=grid[i][j]===null?'미입력':grid[i][j]+' : '+grid[j][i]
       const old=previous(i,j)
       const note=old&&(changed(i,j)||grid[i][j]===null)?' · 기존 '+old.join(' : ')+(grid[i][j]===null?' 유지':''):''
       $('scorePair').textContent=`${i+1}번 ${name(i)}  ${pair}  ${j+1}번 ${name(j)}${note}`
-    }
+    })
     submit.disabled=!!warning
   }
   function applyTransfer(){
@@ -253,15 +261,15 @@ export async function startClub({$,esc,notice,today,icons,table}){
       const e=settle(d)
       return resultView(withResult(includeGuests(d),e),e,false)
     }
-    const choices=Array.from({length:d.target},(_,i)=>[d.target,i])
-    choices.push(...choices.map(([x,y])=>[y,x]).reverse())
+    const grid=d.ids.map(a=>d.ids.map(b=>d.scores[a+'/'+b]?.[0]??null))
+    const labels=d.ids.map((id,i)=>d.guests?.some(m=>m.id===id)?i+1:(i+1)+' '+names.get(id))
     return top('결과 입력')+`<div class="line">${button('참석자 변경','roundRoster')}<b id="progress">${count} / ${list.length}경기</b></div>
       <div class="actions">${button('점수 붙여넣기','roundImport')}</div>
       <progress id="completion" value="${count}" max="${list.length}"></progress>
-      <label class="check"><input type="checkbox" id="pendingOnly">미입력 경기만 보기</label>
-      <div class="matches">${list.map(({left,right,score},i)=>`<div class="match"><span>${names.get(left)}</span>
-        <select data-game="${i}" aria-label="${names.get(left)} 대 ${names.get(right)}">${options([['','점수'],...choices.map(pair=>[pair.join('-'),pair.join(' : ')])],score?.join('-')||'')}</select>
-        <span>${names.get(right)}</span></div>`).join('')}</div>
+      <div id="gameBoard" class="score-board">
+        ${scoreTable(grid,d.target,()=>false,labels)}
+        <div id="gameEditor">칸을 눌러 점수를 입력하거나 수정하세요.</div>
+      </div>
       <div class="savebar line"><b id="remaining"></b>${button('정산하기','roundPreview','','primary')}</div>`
   }
   function resultView(data,e,done){
@@ -290,6 +298,37 @@ export async function startClub({$,esc,notice,today,icons,table}){
     draft.ids=[...draft.ids.filter(id=>ids.includes(id)),...ids.filter(id=>!draft.ids.includes(id))]
     panel.querySelector('[data-do=roundAll]').textContent=ids.length===panel.querySelectorAll('.roster input').length?'전체 해제':'전체 선택'
     $('rosterCount').textContent=ids.length+'명 · '+gameCount(ids.length)+'경기'
+  }
+  function bindGameBoard(){
+    const d=drafts.get(selected),board=$('gameBoard'),editor=$('gameEditor')
+    const choices=Array.from({length:d.target},(_,i)=>[d.target,i])
+    choices.push(...choices.map(([x,y])=>[y,x]).reverse())
+    bindScores(board,(i,j)=>{
+      const left=d.ids[i],right=d.ids[j],score=d.scores[left+'/'+right]
+      const label=k=>esc(board.querySelector('tbody').rows[k].cells[0].textContent)
+      editor.innerHTML=`<b>${label(i)} 대 ${label(j)}</b><div class="actions">
+        ${choices.map(pair=>`<button type="button" data-score="${pair.join('-')}" aria-pressed="${pair.join('-')===score?.join('-')}">${pair.join(' : ')}</button>`).join('')}
+        ${score?'<button type="button" data-score="">지우기</button>':''}</div>`
+      editor.onclick=e=>{
+        const choice=e.target.closest('[data-score]')
+        if(!choice)return
+        const value=choice.dataset.score
+        const pair=value?value.split('-').map(Number):undefined
+        d.scores[left+'/'+right]=pair
+        d.scores[right+'/'+left]=pair?.slice().reverse()
+        for(const [r,c] of [[i,j],[j,i]]){
+          const cell=board.querySelector(`[data-cell="${r}-${c}"]`)
+          const points=d.scores[d.ids[r]+'/'+d.ids[c]]?.[0]
+          cell.textContent=points??'–'
+          cell.classList.toggle('won',points===d.target)
+          cell.setAttribute('aria-label',`${r+1}번 대 ${c+1}번, ${points==null?'미입력':points+'세트'}`)
+        }
+        updateGames()
+        editor.textContent='칸을 눌러 점수를 입력하거나 수정하세요.'
+        board.querySelector(`[data-cell="${i}-${j}"]`).focus({preventScroll:true})
+      }
+      editor.scrollIntoView({block:'nearest'})
+    })
   }
   function updateGames(){
     const d=drafts.get(selected),list=fixtures(d)
@@ -462,7 +501,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
       ({홈:home,회차:admin?roundView:home,일정:admin&&planning?planForm:upcoming,회원:members,전적:records,통계:stats})[tab]()
     if(admin&&$('duesRows'))duesRows()
     if($('people'))people()
-    if($('completion'))updateGames()
+    if($('completion')){updateGames();bindGameBoard()}
     dirty=false
   }
   function warn(){return !dirty||confirm('저장하지 않은 변경을 버리고 이동할까요?')}
@@ -696,19 +735,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
   })
   panel.addEventListener('change',e=>{
     const {id,value}=e.target
-    if(admin&&id==='pendingOnly'){
-      panel.querySelectorAll('[data-game]').forEach(el=>el.closest('.match').hidden=e.target.checked&&!!el.value)
-      return
-    }
     if(admin&&tab==='회차'&&e.target.matches('.roster input'))return updateRoster()
-    if(admin&&tab==='회차'&&e.target.matches('[data-game]')){
-      const d=drafts.get(selected),{left,right,key}=fixtures(d)[+e.target.dataset.game]
-      const score=value?value.split('-').map(Number):undefined
-      d.scores[key]=score
-      d.scores[right+'/'+left]=score?.slice().reverse()
-      e.target.closest('.match').hidden=$('pendingOnly').checked&&!!value
-      updateGames();return
-    }
     if(admin&&['duesScope','duesStatus'].includes(id))return duesRows()
     if(id==='player'){player=value;opponent='';render();return}
     if(id==='opponent'){
