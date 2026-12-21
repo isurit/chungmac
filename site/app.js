@@ -87,9 +87,7 @@ const icons={
   '회차 추가':'M3 12a9 9 0 1 1 18 0 9 9 0 1 1-18 0ZM8 12h8m-4-4v8'
 }
 function render(){
-  const r=current(), matchTab=['경기','순위','참가자'].includes(tab)
-  const d=matchTab&&r?r.day:dates[0]
-  $('headline').innerHTML=`<b>${d.slice(0,4)}년 · ${matchTab&&r?(r.locked?'결과 확정':'정기전'):'다음 정기전'}</b><h1>${date(d)}</h1><span>${matchTab&&r?r.players.length+'명 참가':'매월 네 번째 토요일'}</span>`
+  const r=current()
   $('auth').hidden=!db
   $('auth').textContent=staff?'로그아웃':tab==='로그인'?'취소':'운영진 로그인'
   const tabs=['일정','경기','순위','전적',...(staff?['회원']:[]),...(admin()?['회차 추가']:[])]
@@ -166,7 +164,7 @@ async function save(op,args,next='경기'){
   notice('저장했습니다.')
 }
 if(!db){
-  startClub({$,esc,notice,today,schedule,icons,table,next:dates[0],date}).catch(()=>notice('저장소를 열지 못했습니다. 일반 브라우저에서 다시 열어 주세요.',true))
+  startClub({$,esc,notice,today,schedule,icons,table}).catch(()=>notice('저장소를 열지 못했습니다. 일반 브라우저에서 다시 열어 주세요.',true))
 }else{
 $('auth').onclick=()=>run(async()=>{
   if(staff){

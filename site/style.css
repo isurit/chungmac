@@ -5,7 +5,6 @@
   --text:#1f2328;--muted:#656d76;--placeholder:#666e77;
   --accent:#0969da;--accent-contrast:#ffffff;--orange:#bc4c00;--red:#cf222e;
   --selection:#ddf4ff;--danger-bg:#ffebe9;--danger-line:#ff8182;
-  --banner:var(--accent);--banner-text:var(--accent-contrast);--banner-border:var(--accent);
 }
 @media(prefers-color-scheme:dark){
   :root{
@@ -14,20 +13,17 @@
     --text:#e6edf3;--muted:#8b949e;--placeholder:#868d98;
     --accent:#58a6ff;--accent-contrast:#0d1117;--orange:#ffa657;--red:#ff7b72;
     --selection:#112a46;--danger-bg:#30191e;--danger-line:#8e3435;
-    --banner:var(--panel);--banner-text:var(--text);--banner-border:var(--line);
   }
 }
 html{background:var(--bg);accent-color:var(--accent)}
 input::placeholder{color:var(--placeholder);opacity:1}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-header a svg path{fill:var(--accent)}
-header a svg circle{fill:var(--orange)}
 *{box-sizing:border-box}
 body{margin:0;color:var(--text);background:var(--bg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
 .wrap{width:min(940px,92%);margin:auto}
 .line,form,.actions,nav,header a{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .line{justify-content:space-between}
-header a{font-size:22px;font-weight:850;text-decoration:none;color:inherit;letter-spacing:-.04em;gap:7px}
+header a{font-size:22px;font-weight:850;text-decoration:none;color:inherit;letter-spacing:-.04em;min-height:44px;min-width:44px}
 header .line{min-height:80px}
 button,input,select{font:inherit;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;color:inherit;background:var(--bg);max-width:100%}
 button,select{cursor:pointer}
@@ -35,9 +31,6 @@ button{font-size:15px;font-weight:650;background:var(--panel)}
 button:hover,button[aria-pressed=true]{color:var(--accent);background:var(--selection);border-color:var(--accent)}
 button:disabled{opacity:.55;cursor:default}
 .primary{color:var(--accent-contrast);background:var(--accent);border-color:var(--accent)}
-.poster{background:var(--banner);color:var(--banner-text);border:1px solid var(--banner-border);position:relative;overflow:hidden;border-radius:15px;display:flex;align-items:center;min-height:236px;padding:32px 5%}
-.poster svg{position:absolute;right:0;top:0;height:100%}
-#headline{position:relative}
 h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.04em;line-height:1.2;margin:12px 0}
 h2{font-size:23px;letter-spacing:-.035em;margin:0}
 nav{gap:25px;border-bottom:1px solid var(--line);margin:12px 0 24px}
@@ -65,15 +58,11 @@ th{background:var(--panel);font-size:14px}
 td:first-child{color:var(--accent);font-weight:bold}
 footer{margin:36px 0;border-top:1px solid var(--line);padding:18px 0;font-size:14px}
 @media(max-width:760px){
-.poster svg{height:auto;width:50%;top:auto;bottom:0;right:-6%}
-.poster{min-height:184px;padding:22px 5%}
 header .line{min-height:68px}
-header a{font-size:19px}
 nav{gap:17px}
 nav button{font-size:15px}
 .game{grid-template-columns:20px 1fr 68px 1fr;gap:7px;padding:12px 5px}
 .game button{padding:8px}
-#headline{font-size:14px}
 #panel>.line{gap:8px}
 form label:not(.check),form input:not([type=checkbox]){width:100%}
 }
@@ -83,19 +72,9 @@ nav svg{display:none}
   body{padding:env(safe-area-inset-top) 0 var(--dock)}
   .wrap{width:calc(100% - 32px)}
   header .line{min-height:62px}
-  header a{font-size:19px}
-  header a svg{width:34px}
   header button{font-size:14px;padding:6px 10px}
-  .poster{min-height:clamp(136px,38vw,164px);padding:16px 5%;margin-bottom:20px}
-  .poster svg{width:min(50%,220px);bottom:50%;transform:translateY(50%)}
-  #headline{font-size:14px;max-width:66%}
   h1{font-size:clamp(24px,7.4vw,36px);margin:7px 0}
   h2{font-size:21px;line-height:1.35}
-  body:not([data-tab="일정"]) .poster{min-height:0;padding:12px 14px;border-radius:10px}
-  body:not([data-tab="일정"]) .poster svg{display:none}
-  body:not([data-tab="일정"]) #headline{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;max-width:none;width:100%}
-  body:not([data-tab="일정"]) h1{font-size:19px;margin:0}
-  body:not([data-tab="일정"]) #headline span{display:none}
   nav{position:fixed;inset:auto 0 0;z-index:3;margin:0;background:var(--bg);border:0;border-top:1px solid var(--line);
       padding:0 4px env(safe-area-inset-bottom);gap:0;flex-wrap:nowrap}
   nav button,nav button:hover{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;
@@ -125,7 +104,6 @@ nav svg{display:none}
   nav button,nav button:hover{font-size:12px}
   .row{font-size:14px;padding:10px}
 }
-.club .poster[hidden]{display:none}
 .club #panel{max-width:720px;margin-inline:auto;overflow-wrap:anywhere}
 .club #panel h1{font-size:26px;margin:0}
 .club #panel>.line{margin:8px 0 18px}

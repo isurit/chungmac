@@ -2,7 +2,7 @@ import {demoStore,demoPin,samplePicture} from './demo.js'
 import {points,summary,validDay,validate} from './records.js'
 import {imageBlob,openStore} from './storage.js'
 
-export async function startClub({$,esc,notice,today,schedule,icons,table,next,date}){
+export async function startClub({$,esc,notice,today,schedule,icons,table}){
   const panel=$('panel'),nav=$('nav')
   const demo=CM_DEMO
   const storage=CM_DEMO?demoStore(today):await openStore()
@@ -158,8 +158,6 @@ export async function startClub({$,esc,notice,today,schedule,icons,table,next,da
       $('mode').className=admin?'managing':''
       $('mode').innerHTML=`<b>데모 · ${admin?'관리자':'일반 회원'}</b><span>새로고침하면 초기화됩니다</span>`
     }
-    document.querySelector('.poster').hidden=login||tab!=='일정'
-    $('headline').innerHTML=`<b>${next.slice(0,4)}년 · 다음 정기전</b><h1>${date(next)}</h1><span>매월 네 번째 토요일</span>`
     const tabs=['일정','회원','주간','통계','앨범']
     nav.innerHTML=tabs.map(t=>button(`<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="${icons[t]}"/></svg>`+t,'tab',t)).join('')
     nav.children[tabs.indexOf(tab)].setAttribute('aria-current','page')
