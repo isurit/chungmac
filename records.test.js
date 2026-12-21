@@ -103,3 +103,20 @@ test('home shows latest past results, all members, historical points and verifie
   assert.deepEqual(partial.awards,[])
   assert.deepEqual(partial.rows.slice(0,4).map(p=>p.rank),[1,1,1,4])
 })
+
+test('annual dues stay independent by member and year',async()=>{
+  const {setPaid,paidFor}=await import('./site/records.js')
+  const {demoStore}=await import('./site/demo.js')
+  const book=demoStore('2026-12-21').read()
+  const m=book.members[0],other=book.members[1]
+  setPaid(m,2026,false)
+  assert.equal(paidFor(m,2025),true)
+  assert.equal(paidFor(m,2026),false)
+  assert.equal(paidFor(other,2026),true)
+  setPaid(m,2026,true)
+  setPaid(m,2026,true)
+  validate(book)
+  assert.equal(paidFor(m,2026),true)
+  m.paidYears.push(2026)
+  assert.throws(()=>validate(book))
+})

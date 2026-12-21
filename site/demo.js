@@ -25,6 +25,10 @@ export function demoStore(today){
   let book=emptyBook()
   book.members=['강하늘','윤가람','한솔','송보라','이새봄','박단비','최민준','김이든','오유진','정바다','류은호','문서진']
     .map((name,i)=>({id:crypto.randomUUID(),name,division:3+i%6,active:i!==11}))
+  const year=Number(today.slice(0,4))
+  book.members.forEach((m,i)=>{
+    m.paidYears=[...(i%4!==2?[year-1]:[]),...(i<8?[year]:[])]
+  })
   const last=new Date(today+'T00:00:00Z')
   last.setUTCDate(last.getUTCDate()-(last.getUTCDay()+1)%7)
   for(let i=0;i<10;i++){

@@ -19,6 +19,8 @@ export function validate(book){
     check(typeof m.id==='string'&&/^[a-f0-9-]{36}$/.test(m.id)&&!ids.has(m.id))
     check(typeof m.name==='string'&&m.name===m.name.trim()&&m.name.length>0&&m.name.length<=40&&!names.has(m.name.toLowerCase()))
     check(int(m.division,1,11)&&typeof m.active==='boolean')
+    const years=m.paidYears??[]
+    check(Array.isArray(years)&&years.every(y=>int(y,1000,9999))&&new Set(years).size===years.length)
     ids.add(m.id);names.add(m.name.toLowerCase())
   }
   for(const e of book.events){
@@ -79,4 +81,12 @@ export function retainedMatches(previous,entries){
     return current&&r.w===current.w&&r.l===current.l
   }).map(r=>r.id))
   return previous.matches.filter(m=>unchanged.has(m.winner)&&unchanged.has(m.loser))
+}
+
+export const paidFor=(member,year)=>member.paidYears?.includes(year)??false
+export function setPaid(member,year,paid){
+  const years=new Set(member.paidYears||[])
+  if(paid)years.add(year)
+  else years.delete(year)
+  member.paidYears=[...years].sort((a,b)=>a-b)
 }

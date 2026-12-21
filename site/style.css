@@ -213,3 +213,14 @@ nav svg{display:none}
 @media(max-width:360px){
   .report th,.report td{padding:9px 2px;font-size:13px}
 }
+.club .dues-link{display:flex;width:100%;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;padding:13px 12px;margin-bottom:16px}
+.dues-link span{font-size:14px;color:var(--accent)}
+.club .dues-year b{font-size:20px}
+.club .dues-year button,.club .dues-summary select{padding-inline:9px}
+.club .dues-summary{font-size:15px}
+#duesFeedback{min-height:24px;color:var(--accent);font-size:14px}
+#duesRows button{width:84px}
+#duesRows button[aria-pressed=false]{color:var(--orange);background:var(--bg);border-color:var(--line)}
+#duesRows .row{padding-block:7px}
+.dues-link b{text-align:left}
+.dues-link small{display:block;font-weight:400}
