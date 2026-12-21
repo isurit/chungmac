@@ -253,3 +253,8 @@ nav svg{display:none}
   .roster label{font-size:14px;gap:6px}
 }
 .match[hidden]{display:none}
+#transferText{resize:vertical;width:100%;min-height:90px;font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
+[data-do=roundImport]{width:100%;color:var(--accent)}
+#mapping .pairing{display:grid;grid-template-columns:1fr minmax(0,56%);align-items:center;border-top:1px solid var(--line);padding-block:6px}
+.pairing small{font-weight:400}
+#mapping .check{margin-top:16px;font-size:15px}
