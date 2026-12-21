@@ -164,7 +164,6 @@ nav svg{display:none}
 .club #mode.managing b{color:var(--orange)}
 .club #query{width:100%;margin-bottom:12px}
 .club .filters #query{margin-bottom:0}
-.club .upcoming{margin-top:28px}
 .club #panel>.line:has(+p){margin-bottom:4px}
 .club #panel>.line+p{margin-top:0}
 .club #demo-login{max-width:420px}
@@ -191,4 +190,26 @@ nav svg{display:none}
 .club .plan{gap:6px}
 .club .plan button{padding-inline:10px}
 .club #plan input{width:100%;appearance:none}
-.club .upcoming{padding-top:16px;border-top:1px solid var(--line)}
+.club #panel .report h1{margin:6px 0;font-size:clamp(26px,7vw,34px)}
+.report>small{font-weight:700;color:var(--accent)}
+.report p{margin:7px 0 14px}
+.report .jump{display:flex;gap:6px;margin:18px 0 24px}
+.report .jump button{flex:1;min-width:0;padding:8px 2px;font-size:14px}
+.report section{margin-bottom:28px;scroll-margin-top:12px}
+.report h2{font-size:19px}
+.report section .line{margin:0 0 9px}
+.report .line button{padding:6px 10px;font-size:14px}
+.report table{border-top:1px solid var(--line)}
+.report th,.report td{padding:10px 4px}
+.report td:nth-child(2){font-weight:600}
+.report td:last-child{font-weight:700}
+.report #standings tbody tr:has(.winner){background:var(--selection)}
+.club #panel .report table+p{font-size:13px}
+.report dl{margin:12px 0}
+.report dl div{display:grid;grid-template-columns:100px 1fr;gap:10px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.report dt{color:var(--accent);font-size:15px;font-weight:700}
+.report dd{margin:0}
+.report dd small{display:block;margin-top:3px}
+@media(max-width:360px){
+  .report th,.report td{padding:9px 2px;font-size:13px}
+}

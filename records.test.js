@@ -79,3 +79,27 @@ test('plans start empty and support independent weekdays in the same month',()=>
   book.plans[0].time='25:00'
   assert.throws(()=>validate(book))
 })
+
+test('home shows latest past results, all members, historical points and verified awards',async()=>{
+  const {latestReport}=await import('./site/report.js')
+  const {demoStore}=await import('./site/demo.js')
+  const b=demoStore('2026-12-21').read()
+  assert.equal(latestReport(b,'2025-01-01'),null)
+  b.events.reverse()
+  const r=latestReport(b,'2026-12-21')
+  assert.equal(r.day,'2026-12-19')
+  assert.equal(r.rows.length,9)
+  assert.equal(r.cumulative.length,12)
+  assert.equal(r.issued,126)
+  assert.deepEqual(r.rows.map(p=>p.rank),[1,2,3,4,5,6,7,8,9])
+  assert.deepEqual(r.awards.map(a=>a.title),['1위를 이겨라','완승왕','접전왕'])
+  for(const player of r.cumulative){
+    const history=b.events.flatMap(e=>e.entries.filter(x=>x.id===player.id).map(x=>points(e,x)))
+    assert.equal(player.total,history.reduce((a,x)=>a+x,0))
+  }
+  assert.equal(latestReport(b,'2026-12-18').day,'2026-12-12')
+  b.events.at(-1).matches=[]
+  const partial=latestReport(b,'2026-12-21')
+  assert.deepEqual(partial.awards,[])
+  assert.deepEqual(partial.rows.slice(0,4).map(p=>p.rank),[1,1,1,4])
+})

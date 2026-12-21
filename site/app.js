@@ -197,7 +197,7 @@ document.addEventListener('click',e=>{
   const button=e.target.closest('[data-act]')
   if(!button||busy)return
   const {act,id}=button.dataset,r=current()
-  if(act==='tab'){go(id);sync();return}
+  if(act==='tab'){go(id==='홈'?'일정':id);sync();return}
   if(act==='open'){day=id;go('경기');return}
   if(act==='cancel')return go(tab==='회원'?'회원':'경기')
   if(act==='edit'){editing=staff.members.find(m=>m.id===id);render();$('member').elements.namedItem('name').focus();return}
