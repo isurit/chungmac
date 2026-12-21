@@ -409,16 +409,16 @@ export async function startClub({$,esc,notice,today,icons,table}){
     for(const meeting of book.events){
       const row=meeting.entries.find(r=>r.id===m.id)
       if(!row)continue
-      totals.count++;totals.w+=row.w;totals.l+=row.l
-      totals.score+=points(meeting,row)
+      totals.w+=row.w;totals.l+=row.l
+      if(admin){totals.count++;totals.score+=points(meeting,row)}
     }
     const {w,l,score,count}=totals
     return heading(esc(m.name),button('회원 목록','profile'))+
-      `<p>${m.division}부 · ${m.active?'활동 중':'휴면'} · ${count}회 참석</p>
+      `<p>${m.division}부 · ${m.active?'활동 중':'휴면'}${admin?' · '+count+'회 참석':''}</p>
       <div class="personal"><div>통산 전적<b>${w}승 ${l}패</b></div>
       <div>승률<b>${pct(w+l?w/(w+l):null)}</b></div>
-      <div>누적 포인트<b>${score.toLocaleString('ko-KR')}P</b></div></div>
-      <div class="actions">${button('상대 전적 보기','compare',m.id,'primary')}</div>`+historyFor(m)
+      ${admin?`<div>누적 포인트<b>${score.toLocaleString('ko-KR')}P</b></div>`:''}</div>
+      <div class="actions">${button('상대 전적 보기','compare',m.id,'primary')}</div>`+(admin?historyFor(m):'')
   }
   function records(){
     const players=sorted().filter(m=>admin||m.active)

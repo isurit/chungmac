@@ -289,7 +289,7 @@ nav svg{display:none}
 .reader #panel :is(select,input){padding-inline:10px}
 .reader #panel .row,.reader .leaders strong,.reader .personal b{font-size:1.1875rem}
 .reader .leaders div{grid-template-columns:auto 1fr auto;gap:12px}
-.reader .personal{grid-template-columns:1.15fr 1fr 1fr}
+.reader .personal{grid-template-columns:repeat(2,minmax(0,1fr))}
 .reader .personal b{line-height:1.4}
 .reader #panel .plan small{margin-left:0;font-size:1.125rem}
 .reader .member-link{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:15px 4px;background:transparent;border:0;border-radius:0;border-bottom:1px solid var(--line);text-align:left}
