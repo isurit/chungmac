@@ -75,6 +75,7 @@ function matches(r){
   return html
 }
 const icons={
+  홈:'M3 10 12 2.5 21 10v10a1 1 0 0 1-1 1h-5v-8H9v8H4a1 1 0 0 1-1-1Z',
   주간:'M4 3h16v18H4zM8 8l1 1 2-3m2 2h3M8 14l1 1 2-3m2 2h3',
   통계:'M4 20v-6h4v6zm6 0V9h4v11zm6 0V4h4v16z',
   앨범:'M3 4h18v16H3zM3 17l5-5 4 4 4-6 5 7M10 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0',

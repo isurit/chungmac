@@ -221,12 +221,9 @@ export async function startClub({$,esc,notice,today,icons,table}){
       $('mode').className=admin?'managing':''
       $('mode').innerHTML=`<b>데모 · ${admin?'관리자':'일반 회원'}</b><span>새로고침하면 초기화됩니다</span>`
     }
-    const tabs=['일정','회원','주간','통계','앨범']
+    const tabs=['홈','일정','회원','주간','통계','앨범']
     nav.innerHTML=tabs.map(t=>button(`<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="${icons[t]}"/></svg>`+t,'tab',t)).join('')
     if(tabs.includes(tab))nav.children[tabs.indexOf(tab)].setAttribute('aria-current','page')
-    const homeButton=document.querySelector('header .home')
-    if(tab==='홈'&&!login)homeButton.setAttribute('aria-current','page')
-    else homeButton.removeAttribute('aria-current')
     const member=book.members.find(m=>m.id===profile)
     panel.innerHTML=login?loginView():member?
       heading(esc(member.name),button('회원 목록','profile'))+`<section id="comparison">${comparison(member)}</section>`+historyFor(member):
