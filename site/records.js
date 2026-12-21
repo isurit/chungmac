@@ -112,3 +112,16 @@ export function toggleDues(member,year,period){
   else member.dues[year]=state
   return state
 }
+
+export function duesList(members,year,status,query=''){
+  const search=query.trim().toLowerCase()
+  const rows=members.map(member=>({member,...duesFor(member,year)}))
+  const filters={
+    all:()=>true,unpaid:r=>!r.full,first:r=>!r.first,second:r=>!r.second,
+    none:r=>r.state==='none',partial:r=>r.first!==r.second,full:r=>r.full,annual:r=>r.annual
+  }
+  const counts=Object.fromEntries(Object.entries(filters).map(([key,test])=>[key,rows.filter(test).length]))
+  const list=rows.filter(r=>filters[status](r)&&r.member.name.toLowerCase().includes(search))
+  list.sort((a,b)=>(a.first+a.second)-(b.first+b.second)||a.member.name.localeCompare(b.member.name,'ko'))
+  return {counts,list}
+}

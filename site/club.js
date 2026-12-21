@@ -1,6 +1,6 @@
 import {latestReport} from './report.js'
 import {demoStore,demoPin,samplePicture} from './demo.js'
-import {duesFor,toggleDues,headToHead,retainedMatches,points,summary,validDay,validate} from './records.js'
+import {duesList,duesFor,toggleDues,headToHead,retainedMatches,points,summary,validDay,validate} from './records.js'
 import {imageBlob,openStore} from './storage.js'
 
 export async function startClub({$,esc,notice,today,icons,table}){
@@ -64,39 +64,42 @@ export async function startClub({$,esc,notice,today,icons,table}){
   const currentYear=Number(today.slice(0,4))
   let duesOpen=false,duesYear=currentYear
   const duesLabels={none:'미납',first:'상반기 납부',second:'하반기 납부',both:'분납 완료',annual:'연납 완료'}
-  function duesSummary(y,list){
-    const rows=list.map(m=>duesFor(m,y))
-    const count=key=>rows.filter(r=>r[key]).length
-    return `상반기 ${count('first')}명 · 하반기 ${count('second')}명`
-  }
+  const duesFilters={unpaid:'미납 전체',first:'상반기 미납',second:'하반기 미납',none:'전액 미납',partial:'한 반기 납부',full:'완납',annual:'연납',all:'전체 회원'}
+  const duesDetails={...duesLabels,first:'하반기 미납',second:'상반기 미납',none:'전액 미납'}
   function duesView(){
     return heading('회비 관리',button('회원 목록','members'))+
       `<div class="line dues-year">${button('이전 연도','duesYear','-1')}<b>${duesYear}년</b>${button('다음 연도','duesYear','1')}</div>
       <div class="line dues-summary"><select id="duesScope" aria-label="회원 범위"><option value="active">활동 회원</option><option value="all">휴면 포함</option></select>
       <div><b id="duesCounts"></b><small id="duesFull"></small></div></div>
+      <div id="quickDues" role="group" aria-label="미납자 바로 보기">${['first','second','none'].map(key=>button(duesFilters[key]+'<b></b>','duesFilter',key)).join('')}</div>
       <div class="filters"><input id="duesSearch" type="search" placeholder="이름 검색" aria-label="이름 검색">
-      <select id="duesStatus" aria-label="납부 상태">${options([['all','전체'],['first','상반기 미납'],['second','하반기 미납'],['none','전액 미납'],['partial','한 반기만 납부'],['full','완납'],['annual','연납']],'all')}</select></div>
-      <p>한 번에 냈다면 연납을 누르세요. 각 반기에 한 번씩 반영됩니다.</p>
+      <select id="duesStatus" aria-label="납부 상태">${options(Object.entries(duesFilters),'unpaid')}</select></div>
+      <div class="line dues-result"><b id="duesResult" aria-live="polite"></b>${button('명단 복사','copyDues')}</div>
       <div id="duesFeedback" role="status"></div><div id="duesRows"></div>`
   }
+  function currentDues(){
+    const scope=book.members.filter(m=>m.active||$('duesScope').value==='all')
+    return duesList(scope,duesYear,$('duesStatus').value,$('duesSearch').value)
+  }
   function duesRows(){
-    const scope=sorted().filter(m=>m.active||$('duesScope').value==='all')
-    const payments=scope.map(m=>duesFor(m,duesYear))
-    $('duesCounts').textContent=duesSummary(duesYear,scope)
-    $('duesFull').textContent=`총 ${scope.length}명 중 완납 ${payments.filter(r=>r.full).length}명 (연납 ${payments.filter(r=>r.annual).length}명)`
-    const query=$('duesSearch').value.trim().toLowerCase()
+    const {list,counts}=currentDues()
     const state=$('duesStatus').value
-    const list=scope.filter(m=>{
-      const r=duesFor(m,duesYear)
-      return m.name.toLowerCase().includes(query)&&({all:true,first:!r.first,second:!r.second,
-        none:r.state==='none',partial:r.first!==r.second,full:r.full,annual:r.annual})[state]
-    })
-    $('duesRows').innerHTML=list.map(m=>{
-      const r=duesFor(m,duesYear)
+    $('duesCounts').textContent=`미납 ${counts.unpaid}명 · 완납 ${counts.full}명`
+    $('duesFull').textContent=`총 ${counts.all}명 · 연납 ${counts.annual}명`
+    for(const btn of $('quickDues').children){
+      const key=btn.dataset.id
+      btn.setAttribute('aria-pressed',String(state===key))
+      btn.querySelector('b').textContent=counts[key]+'명'
+    }
+    $('duesResult').textContent=duesFilters[state]+' '+list.length+'명'
+    panel.querySelector('[data-do=copyDues]').disabled=!list.length
+    $('duesFeedback').textContent=''
+    $('duesRows').innerHTML=list.map(r=>{
+      const m=r.member
       const toggle=(period,label)=>`<button type="button" data-do="paid" data-period="${period}" data-id="${m.id}"
         aria-pressed="${r[period]}" aria-label="${esc(m.name)} ${label}">${r[period]?'✓ ':''}${label}</button>`
       return `<div class="row"><div class="line"><span><b>${esc(m.name)}</b> <small>${m.division}부 ${m.active?'':'· 휴면'}</small></span>
-        <small>${duesLabels[r.state]}</small></div>
+        <small class="${r.full?'settled':'unpaid'}">${duesDetails[r.state]}</small></div>
         <div class="dues-buttons">${toggle('first','상반기')}${toggle('second','하반기')}${toggle('annual','연납')}</div></div>`
     }).join('')||empty('조건에 맞는 회원이 없습니다.','이름이나 납부 상태를 확인하세요.')
   }
@@ -112,8 +115,9 @@ export async function startClub({$,esc,notice,today,icons,table}){
       ${primary(m?'수정 저장':'회원 등록')}</form>`+(m?historyFor(m)+button('회원 삭제','delete',m.id,'danger'):'')
     const active=book.members.filter(m=>m.active).length
     const counts={'전체':book.members.length,'활동':active,'휴면':book.members.length-active}
+    const {counts:fees}=duesList(book.members.filter(m=>m.active),currentYear,'unpaid')
     return heading('회원 관리',button('＋ 회원 추가','edit','new','primary'))+
-      `<button type="button" class="dues-link" data-do="dues"><b>${currentYear}년 회비<small>활동 회원 기준</small></b><span>${duesSummary(currentYear,book.members.filter(m=>m.active))} ›</span></button>
+      `<button type="button" class="dues-link" data-do="dues"><b>${currentYear}년 회비 관리<small>활동 회원 기준</small></b><span>미납 ${fees.unpaid}명 보기 ›</span></button>
       <div class="filters"><input type="search" id="query" placeholder="이름 검색" aria-label="이름 검색">
       <select id="status" aria-label="회원 상태">${options(Object.entries(counts).map(([k,n])=>[k,k+' '+n+'명']),filter)}</select></div>
       <div id="people"></div>`+tools()
@@ -262,6 +266,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
       $('mode').className=admin?'managing':''
       $('mode').innerHTML=`<b>데모 · ${admin?'관리자':'일반 회원'}</b><span>새로고침하면 초기화됩니다</span>`
     }
+    $('duesShortcut').hidden=!admin||duesOpen
     const tabs=['홈','일정','회원','주간','통계','앨범']
     nav.innerHTML=tabs.map(t=>button(`<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="${icons[t]}"/></svg>`+t,'tab',t)).join('')
     if(tabs.includes(tab))nav.children[tabs.indexOf(tab)].setAttribute('aria-current','page')
@@ -309,7 +314,25 @@ export async function startClub({$,esc,notice,today,icons,table}){
     if(!admin&&!['profile','tab','visit','view','exitLogin'].includes(action))return
     if(action==='dues'||action==='members'){
       if(!warn())return
+      tab='회원';profile='';edit='';planning='';photo='';photos=[]
       duesOpen=action==='dues';duesYear=currentYear;reset();return
+    }
+    if(action==='duesFilter'&&duesOpen){
+      $('duesStatus').value=$('duesStatus').value===id?'unpaid':id
+      duesRows();return
+    }
+    if(action==='copyDues'&&duesOpen){
+      const {list}=currentDues()
+      const label=duesFilters[$('duesStatus').value]
+      const text=[duesYear+'년 회비 · '+label+' '+list.length+'명',...list.map(r=>r.member.name+' · '+duesDetails[r.state])].join('\n')
+      try{
+        await navigator.clipboard.writeText(text)
+        $('duesFeedback').textContent=list.length+'명의 명단을 복사했습니다.'
+      }catch{
+        $('duesFeedback').innerHTML='<label>명단을 길게 눌러 복사하세요.<textarea readonly rows="5">'+esc(text)+'</textarea></label>'
+        $('duesFeedback').querySelector('textarea').select()
+      }
+      return
     }
     if(action==='duesYear'){
       const target=duesYear+Number(id)

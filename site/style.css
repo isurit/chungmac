@@ -228,3 +228,16 @@ nav svg{display:none}
 #duesRows .row{padding-block:7px}
 .dues-link b{text-align:left}
 .dues-link small{display:block;font-weight:400}
+#duesShortcut{margin-left:auto}
+#quickDues{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:14px}
+#quickDues button{font-size:14px;padding:8px 0}
+#quickDues b{display:block;font-size:19px}
+#duesRows .unpaid{color:var(--orange);font-weight:650}
+#duesRows .settled{color:var(--accent)}
+.club #panel .dues-result{margin:0 0 8px}
+#duesFeedback:empty{display:none}
+#duesFeedback textarea{font:inherit;width:100%;padding:10px}
+@media(max-width:360px){
+  #quickDues button{font-size:13px}
+  header .line{gap:6px}
+}

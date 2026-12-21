@@ -127,3 +127,17 @@ test('dues distinguish installments from annual payment and stay independent by 
   m.dues[2026]='invalid'
   assert.throws(()=>validate(book))
 })
+
+test('dues filters count each member once and prioritize fully unpaid members',async()=>{
+  const {duesList}=await import('./site/records.js')
+  const {demoStore}=await import('./site/demo.js')
+  const members=demoStore('2026-12-21').read().members.filter(m=>m.active)
+  const {counts,list}=duesList(members,2026,'unpaid')
+  assert.deepEqual(counts,{all:11,unpaid:5,first:4,second:4,none:3,partial:2,full:6,annual:4})
+  assert.equal(list.length,5)
+  assert.deepEqual(list.map(r=>r.state==='none'),[true,true,true,false,false])
+  assert.ok(duesList(members,2026,'first').list.every(r=>!r.first))
+  assert.ok(duesList(members,2026,'second').list.every(r=>!r.second))
+  assert.equal(duesList(members,2026,'unpaid',' 강하늘 ').list.length,0)
+  assert.equal(duesList(members,2026,'annual',' 강하늘 ').list.length,1)
+})
