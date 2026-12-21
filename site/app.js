@@ -1,6 +1,6 @@
 import {startClub} from './club.js'
 import {createClient} from '@supabase/supabase-js'
-import {saturday,games,ranking} from './league.js'
+import {games,ranking} from './league.js'
 
 const db=CM_URL&&!location.search.includes('local=1')?createClient(CM_URL,CM_KEY,{auth:{persistSession:false,detectSessionInUrl:false}}):null
 const $=id=>document.getElementById(id)
@@ -9,8 +9,7 @@ let rounds=[],staff=null,day='',tab='일정',editing=null,picks=[],game=-1,busy=
 const current=()=>rounds.find(r=>r.day===day)
 const admin=()=>staff?.role==='admin'
 const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
-const dates=Array.from({length:13},(_,i)=>saturday(new Date(Date.UTC(+today.slice(0,4),+today.slice(5,7)-1+i,1)).toISOString().slice(0,7))).filter(d=>d>=today).slice(0,12)
-const date=d=>Number(d.slice(5,7))+'월 '+Number(d.slice(8))+'일 (토)'
+const date=d=>Number(d.slice(5,7))+'월 '+Number(d.slice(8))+'일 ('+'일월화수목금토'[new Date(d).getUTCDay()]+')'
 const btn=(text,act,id='',cls='')=>`<button type="button" class="${cls}" data-act="${act}" data-id="${id}">${text}</button>`
 const submit=text=>`<button class="primary">${text}</button>`
 const table=(headers,rows)=>`<table><thead><tr>${headers.map(h=>'<th>'+h+'</th>').join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')}</tbody></table>`
@@ -19,8 +18,8 @@ function notice(text,error=false){
   $('notice').className=error?'error':''
 }
 function schedule(){
-  const list=[...new Set([...dates,...rounds.map(r=>r.day)])].sort()
-  return '<h2>정기전 일정</h2>'+list.map(d=>{
+  const list=rounds.map(r=>r.day).sort()
+  return '<h2>모임 일정</h2>'+list.map(d=>{
     const r=rounds.find(r=>r.day===d)
     return `<div class="line row"><b>${d.slice(0,4)}년 ${date(d)}</b>${r?btn(r.locked?'결과 보기':'경기 보기','open',d):'<small>예정</small>'}</div>`
   }).join('')
@@ -100,7 +99,7 @@ function render(){
   $('panel').innerHTML=tab==='일정'?schedule():tab==='로그인'?
     '<h2>운영진 로그인</h2><form id="login"><label>이메일<input name="email" type="email" autocomplete="username" required></label><label>비밀번호<input name="password" type="password" autocomplete="current-password" required></label>'+submit('로그인')+'</form>':
     tab==='회원'?members():tab==='참가자'?roster():tab==='회차 추가'?
-    `<h2>정기전 추가</h2><form id="create"><label>경기 월<input type="month" name="month" value="${dates[0].slice(0,7)}" required></label><label>경기 방식<select name="target"><option value="2">3판 2선승</option><option value="3">5판 3선승</option></select></label>${submit('네 번째 토요일에 추가')}</form>`:
+    `<h2>모임 추가</h2><form id="create"><label>모임 날짜<input type="date" name="day" required></label><label>경기 방식<select name="target"><option value="2">3판 2선승</option><option value="3">5판 3선승</option></select></label>${submit('일정 추가')}</form>`:
     tab==='전적'?stats():r?matches(r):'<p>아직 등록된 회차가 없습니다.</p>'
 }
 function go(t){
@@ -164,7 +163,7 @@ async function save(op,args,next='경기'){
   notice('저장했습니다.')
 }
 if(!db){
-  startClub({$,esc,notice,today,schedule,icons,table}).catch(()=>notice('저장소를 열지 못했습니다. 일반 브라우저에서 다시 열어 주세요.',true))
+  startClub({$,esc,notice,today,icons,table}).catch(()=>notice('저장소를 열지 못했습니다. 일반 브라우저에서 다시 열어 주세요.',true))
 }else{
 $('auth').onclick=()=>run(async()=>{
   if(staff){
@@ -184,7 +183,7 @@ document.addEventListener('submit',e=>{
       go('경기')
     }else if(e.target.id==='member'){
       await save('member',{...editing,...v,active:!!v.active},'회원')
-    }else if(e.target.id==='create')await save('create',{day:saturday(v.month),target:v.target})
+    }else if(e.target.id==='create')await save('create',{day:v.day,target:v.target})
   })
 })
 document.addEventListener('change',e=>{

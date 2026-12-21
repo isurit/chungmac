@@ -1,4 +1,4 @@
-export const emptyBook=()=>({version:1,rev:0,members:[],events:[],rules:{attendance:10,win:1,min:1}})
+export const emptyBook=()=>({version:1,rev:0,members:[],events:[],plans:[],rules:{attendance:10,win:1,min:1}})
 export function validDay(day){
   return typeof day==='string'&&/^\d{4}-\d\d-\d\d$/.test(day)&&Number.isFinite(Date.parse(day))&&new Date(day).toISOString().slice(0,10)===day
 }
@@ -7,6 +7,13 @@ export function validate(book){
   const int=(n,min=0,max=9999)=>Number.isInteger(n)&&n>=min&&n<=max
   const rules=r=>int(r.attendance)&&int(r.win)
   check(book.version===1&&Array.isArray(book.members)&&Array.isArray(book.events)&&rules(book.rules)&&int(book.rules.min,1))
+  const planned=new Set()
+  check(Array.isArray(book.plans??[]))
+  for(const p of book.plans??[]){
+    check(validDay(p.day)&&!planned.has(p.day)&&typeof p.title==='string'&&p.title.length<=40)
+    check(typeof p.time==='string'&&(!p.time||/^([01]\d|2[0-3]):[0-5]\d$/.test(p.time)))
+    planned.add(p.day)
+  }
   const ids=new Set(),names=new Set(),days=new Set()
   for(const m of book.members){
     check(typeof m.id==='string'&&/^[a-f0-9-]{36}$/.test(m.id)&&!ids.has(m.id))

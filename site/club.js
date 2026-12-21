@@ -2,7 +2,7 @@ import {demoStore,demoPin,samplePicture} from './demo.js'
 import {headToHead,retainedMatches,points,summary,validDay,validate} from './records.js'
 import {imageBlob,openStore} from './storage.js'
 
-export async function startClub({$,esc,notice,today,schedule,icons,table}){
+export async function startClub({$,esc,notice,today,icons,table}){
   const panel=$('panel'),nav=$('nav')
   const demo=CM_DEMO
   const storage=CM_DEMO?demoStore(today):await openStore()
@@ -150,16 +150,37 @@ export async function startClub({$,esc,notice,today,schedule,icons,table}){
       [...new Set(photos.map(p=>p.day))].sort().reverse().map(d=>`<h2>${fmt(d)}</h2><div class="gallery">${photos.filter(p=>p.day===d).map(p=>button(img(p),'view',p.id)).join('')}</div>`).join('')
   }
   let profile='',opponent=''
+  let planning=''
+  function upcoming(){
+    const plans=(book.plans||[]).filter(p=>p.day>=today&&!book.events.some(e=>e.day===p.day))
+      .sort((a,b)=>a.day.localeCompare(b.day))
+    const title=heading('모임 일정',admin?button('＋ 일정 추가','plan','new','primary'):'')
+    if(!plans.length)return title+'<p>예정된 모임이 없습니다.</p>'
+    return title+plans.map(p=>{
+      const weekday='일월화수목금토'[new Date(p.day).getUTCDay()]
+      return `<div class="row line plan"><span><b>${esc(p.title||'청맥 모임')}</b>
+        <small>${fmt(p.day)} (${weekday}) ${p.time}</small></span>
+        ${admin?button('수정','plan',p.day)+button('출석부','visit',p.day):''}</div>`
+    }).join('')
+  }
+  function planForm(){
+    const plan=book.plans?.find(p=>p.day===planning)
+    return heading(plan?'일정 수정':'일정 추가',button('취소','plan'))+
+      `<form id="plan"><label>모임 날짜<input type="date" name="day" min="${today}" value="${plan?.day||''}" required></label>
+        <label>시작 시간 (선택)<input type="time" name="time" value="${plan?.time||''}"></label>
+        <label>모임 이름 (선택)<input name="title" maxlength="40" placeholder="청맥 모임" value="${esc(plan?.title||'')}"></label>
+        ${primary('일정 저장')}</form>`+(plan?button('일정 삭제','deletePlan',plan.day,'danger'):'')
+  }
   function home(){
-    if(!demo)return schedule()
+    if(admin&&planning)return planForm()
     const latest=[...book.events].sort((a,b)=>b.day.localeCompare(a.day))[0]
-    if(!latest)return schedule()
+    if(!latest)return upcoming()
     const names=new Map(book.members.map(m=>[m.id,m.name]))
     const top=[...latest.entries].sort((a,b)=>b.w-a.w||a.l-b.l).slice(0,3)
-    return heading('최근 모임',button('전체 기록','visit',latest.day))+
+    return upcoming()+'<div class="upcoming">'+heading('최근 모임',button('전체 기록','visit',latest.day))+
       `<p>${fmt(latest.day)} · ${latest.entries.length}명 출석</p>`+
       table(['회원','승','패','점수'],top.map(r=>[esc(names.get(r.id)),r.w,r.l,points(latest,r)]))+
-      '<div class="upcoming">'+schedule()+'</div>'
+      '</div>'
   }
   function loginView(){
     return heading('관리자 모드')+`<form id="demo-login" autocomplete="off">
@@ -200,7 +221,7 @@ export async function startClub({$,esc,notice,today,schedule,icons,table}){
     const data=structuredClone(book)
     change(data)
     book=await storage.write(data,book.rev)
-    edit=''
+    edit='';planning=''
     reset()
     notice(demo?'데모에 반영했습니다.':'이 브라우저에 저장했습니다.')
   }
@@ -220,6 +241,15 @@ export async function startClub({$,esc,notice,today,schedule,icons,table}){
     if(!admin&&!['profile','tab','visit','view','exitLogin'].includes(action))return
     if(action==='exitLogin'){login=false;reset();return}
     if(action==='profile'){profile=id;opponent='';reset();return}
+    if(action==='plan'){
+      if(!warn())return
+      planning=id;reset();return
+    }
+    if(action==='deletePlan'){
+      if(!confirm('이 일정을 삭제할까요?'))return
+      await save(data=>{data.plans=data.plans.filter(p=>p.day!==id)})
+      return
+    }
     if(action==='sample'){
       await storage.album([samplePicture(photos.length,today,'새 모임 사진')])
       photos=await storage.photos();reset();return
@@ -231,7 +261,7 @@ export async function startClub({$,esc,notice,today,schedule,icons,table}){
       if(!warn())return
       if(id==='앨범')photos=await storage.photos()
       else photos=[]
-      profile='';login=false;tab=id;edit='';photo='';reset()
+      profile='';planning='';login=false;tab=id;edit='';photo='';reset()
     }else if(action==='edit'||action==='cancel'){
       if(!warn())return
       edit=id;reset()
@@ -309,7 +339,16 @@ export async function startClub({$,esc,notice,today,schedule,icons,table}){
         return
       }
       if(!admin||demo&&['restore','upload'].includes(form.id))return
-      if(form.id==='person'){
+      if(form.id==='plan'){
+        if(!validDay(v.day)||v.day<today)return notice('오늘 이후의 날짜를 선택하세요.',true)
+        if(book.events.some(e=>e.day===v.day)||book.plans?.some(p=>p.day===v.day&&p.day!==planning)){
+          return notice('이 날짜에는 이미 일정이나 출석 기록이 있습니다.',true)
+        }
+        await save(data=>{
+          data.plans=(data.plans||[]).filter(p=>p.day!==planning)
+          data.plans.push({day:v.day,time:v.time,title:v.title.trim()})
+        })
+      }else if(form.id==='person'){
         const name=v.name.trim()
         if(!name||book.members.some(m=>m.id!==edit&&m.name.toLowerCase()===name.toLowerCase()))return notice('이름을 입력하고 동명이인은 구분해 주세요.',true)
         const m={id:edit==='new'?crypto.randomUUID():edit,name,division:+v.division,active:!!v.active}
@@ -334,7 +373,7 @@ export async function startClub({$,esc,notice,today,schedule,icons,table}){
       }else if(form.id==='restore'){
         const data=validate(JSON.parse(await v.file.text()))
         if(confirm('현재 회원과 주간 기록을 백업의 회원 '+data.members.length+'명, 모임 '+data.events.length+'회로 교체할까요? 사진은 유지됩니다.')){
-          await save(d=>{d.members=data.members;d.events=data.events;d.rules=data.rules})
+          await save(d=>{d.members=data.members;d.events=data.events;d.plans=data.plans||[];d.rules=data.rules})
         }
       }else if(form.id==='upload'){
         const added=[]
@@ -352,7 +391,7 @@ export async function startClub({$,esc,notice,today,schedule,icons,table}){
   if(tab==='앨범')photos=await storage.photos()
   if(demo)auth.onclick=()=>{
     if(busy||!warn())return
-    edit='';profile='';photo='';filter='전체'
+    edit='';planning='';profile='';photo='';filter='전체'
     if(admin)admin=false
     else login=!login
     reset()

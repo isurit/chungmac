@@ -186,3 +186,8 @@ nav svg{display:none}
 .club #comparison td:first-child{max-width:none;word-break:normal;color:var(--text);font-weight:400}
 .club #comparison p{font-size:13px}
 #people .row{gap:6px}
+.club .plan small{display:block;margin:4px 0 0}
+.club .plan{gap:6px}
+.club .plan button{padding-inline:10px}
+.club #plan input{width:100%;appearance:none}
+.club .upcoming{padding-top:16px;border-top:1px solid var(--line)}

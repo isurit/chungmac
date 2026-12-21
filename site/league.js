@@ -1,9 +1,3 @@
-export function saturday(month){
-  const d=new Date(month+'-22T00:00:00Z')
-  d.setUTCDate(28-d.getUTCDay())
-  return d.toISOString().slice(0,10)
-}
-
 export function games({players,scores}){
   const ids=players.map((_,i)=>i), result=[]
   if(ids.length%2) ids.push(null)

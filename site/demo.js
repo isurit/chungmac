@@ -40,7 +40,7 @@ export function demoStore(today){
     }
     book.events.push({day,attendance:10,win:1,entries,matches})
   }
-  let gallery=['정기전 준비','복식 연습','마지막 세트','주말 훈련','친선 경기','자유 연습'].map((title,i)=>samplePicture(i,book.events[Math.floor(i/3)].day,title))
+  let gallery=['모임 준비','복식 연습','마지막 세트','주말 훈련','친선 경기','자유 연습'].map((title,i)=>samplePicture(i,book.events[Math.floor(i/3)].day,title))
   return {
     read:()=>structuredClone(book),
     write:data=>{book=validate(data);return structuredClone(book)},

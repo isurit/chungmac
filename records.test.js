@@ -66,3 +66,16 @@ test('head-to-head results reverse by player and never infer matches from weekly
   e.matches[0].loser=winner
   assert.throws(()=>validate(b))
 })
+
+test('plans start empty and support independent weekdays in the same month',()=>{
+  const book=emptyBook()
+  assert.deepEqual(book.plans,[])
+  book.plans.push({day:'2030-01-02',title:'',time:''},{day:'2030-01-03',title:'친선전',time:'19:30'})
+  validate(book)
+  assert.equal(summary(book,2030,1).events.length,0)
+  book.plans.push({...book.plans[0]})
+  assert.throws(()=>validate(book))
+  book.plans.pop()
+  book.plans[0].time='25:00'
+  assert.throws(()=>validate(book))
+})

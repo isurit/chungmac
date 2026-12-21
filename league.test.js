@@ -2,10 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PGlite} from '@electric-sql/pglite'
 import {readFileSync} from 'node:fs'
-import {ranking,games,saturday} from './site/league.js'
+import {ranking,games} from './site/league.js'
 
-test('rotation, tiebreak and fourth Saturday',()=>{
-  assert.equal(saturday('2026-12'),'2026-12-26')
+test('rotation and tiebreak',()=>{
   for(let n=2;n<=33;n++){
     const all=games({players:Array(n).fill({}),scores:{}})
     assert.equal(new Set(all.map(({a,b})=>[a,b].sort().join())).size,n*(n-1)/2)
@@ -23,7 +22,7 @@ test('public access, staff, score validation, version conflict, lock and archive
   const uid=i=>'00000000-0000-4000-8000-00000000000'+i
   await db.exec(`insert into auth.users values('${uid(1)}'),('${uid(2)}'),('${uid(3)}');
     insert into cm.staff values('${uid(1)}','admin'),('${uid(2)}','operator'); set role anon;`)
-  const day='2026-12-26'
+  const day='2026-12-09'
   const call=async(op,args={})=>(await db.query('select public.cm_manage($1,$2) as result',[op,JSON.stringify({day,...args})])).rows[0].result
   await db.query('select * from cm_rounds')
   await assert.rejects(call('list'),/permission denied/)

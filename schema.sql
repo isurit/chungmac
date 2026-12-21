@@ -14,7 +14,7 @@ create table cm.members (
 );
 create unique index member_name on cm.members(lower(name));
 create table public.cm_rounds (
-  day date primary key check(extract(dow from day)=6 and extract(day from day) between 22 and 28),
+  day date primary key,
   target int not null check(target in (2,3)),
   players jsonb not null default '[]',
   scores jsonb not null default '{}',
