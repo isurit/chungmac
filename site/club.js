@@ -5,10 +5,10 @@ import {demoStore,demoPin} from './demo.js'
 import {duesList,duesFor,toggleDues,headToHead,retainedMatches,points,summary,validDay,validate} from './records.js'
 import {openStore} from './storage.js'
 
-export async function startClub({$,esc,notice,today,icons,table}){
+export async function startClub({$,esc,notice,today,icons,table,cloud}){
   const panel=$('panel'),nav=$('nav')
   const demo=CM_DEMO
-  const storage=CM_DEMO?demoStore(today):await openStore()
+  const storage=cloud??(CM_DEMO?demoStore(today):await openStore())
   let admin=!demo,login=false
   const auth=$('auth')
   const publicRoutes={home:'홈',schedule:'일정',members:'회원',records:'전적',stats:'통계'}
@@ -528,7 +528,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
   // Keep view state in this page only. Browser history never stores admin rights or form data.
   const session=crypto.randomUUID(),frames=[]
   let cursor=0,restoring=false,saved=false
-  const savedNotice=()=>notice(demo?'데모에 반영했습니다.':'이 브라우저에 저장했습니다.')
+  const savedNotice=()=>notice(cloud?'저장했습니다.':demo?'데모에 반영했습니다.':'이 브라우저에 저장했습니다.')
   history.scrollRestoration='manual'
   const url=()=> '#'+Object.keys(routes).find(k=>routes[k]===tab)
   function snapshot(){
@@ -628,7 +628,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
     busy=true
     panel.inert=nav.inert=true
     try{await fn()}catch(e){
-      notice(e.message==='conflict'?'다른 탭에서 먼저 저장했습니다. 새로고침 후 다시 입력하세요.':
+      notice(e.message==='conflict'?'다른 기기나 탭에서 먼저 저장했습니다. 새로고침 후 다시 입력하세요.':
         e.name==='QuotaExceededError'?'저장 공간이 부족합니다. 기록을 백업하고 공간을 확보하세요.':
         e.message==='invalid'||e.name==='SyntaxError'?'데이터 형식이 올바르지 않습니다. 입력값이나 백업을 확인하세요.':
         '처리하지 못했습니다. 입력값과 브라우저 저장 공간을 확인하세요.',true)
@@ -837,6 +837,12 @@ export async function startClub({$,esc,notice,today,icons,table}){
     else login=!login
     reset(exiting)
     if(login)$('demo-login').elements.namedItem('pin').focus()
+  }
+  else if(cloud){
+    auth.hidden=false
+    auth.textContent='로그아웃'
+    auth.setAttribute('aria-pressed','true')
+    auth.onclick=()=>{if(!busy&&warn()){dirty=false;cloud.logout()}}
   }
   else $('auth').insertAdjacentHTML('afterend','<small>이 브라우저에만 저장</small>')
   reset(true)

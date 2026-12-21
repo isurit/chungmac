@@ -1,9 +1,15 @@
 import {build} from 'esbuild'
-import {cpSync,mkdirSync} from 'node:fs'
-// Production integrations stay off until a separate release is requested.
-const demo=true
-const url=demo?'':process.env.SUPABASE_URL||'',key=demo?'':process.env.SUPABASE_PUBLISHABLE_KEY||''
+import {cpSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+const url=process.env.SUPABASE_URL||'',key=process.env.SUPABASE_PUBLISHABLE_KEY||''
 if((url||key)&&(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)||!/^sb_publishable_[\w-]+$/.test(key))) throw Error('Invalid public Supabase configuration')
-mkdirSync('dist',{recursive:true})
-for(const file of ['index.html','style.css']) cpSync('site/'+file,'dist/'+file)
-await build({entryPoints:['site/app.js'],bundle:true,minify:true,outfile:'dist/app.js',define:{CM_DEMO:JSON.stringify(demo),CM_URL:JSON.stringify(url),CM_KEY:JSON.stringify(key)}})
+async function bundle(demo){
+  const dir=demo?'dist':'dist/live'
+  mkdirSync(dir,{recursive:true})
+  let html=readFileSync('site/index.html','utf8')
+  if(!demo)html=html.replace("connect-src 'none'",'connect-src '+url).replace('<title>청맥</title>','<title>청맥 운영</title>').replace('<body>','<body class="club"><noscript>자바스크립트를 켜 주세요.</noscript>')
+  writeFileSync(dir+'/index.html',html)
+  cpSync('site/style.css',dir+'/style.css')
+  await build({entryPoints:['site/app.js'],bundle:true,minify:true,outfile:dir+'/app.js',define:{CM_DEMO:JSON.stringify(demo),CM_URL:JSON.stringify(demo?'':url),CM_KEY:JSON.stringify(demo?'':key)}})
+}
+await bundle(true)
+if(url)await bundle(false)
