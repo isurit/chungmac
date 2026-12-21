@@ -10,7 +10,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
   let admin=!demo,login=false
   const auth=$('auth')
   const routes={home:'홈',schedule:'일정',members:'회원',records:'전적',stats:'통계'}
-  const initial=location.hash==='#weekly'?'records':location.hash.slice(1)
+  const initial=location.hash.slice(1)
   let book=await storage.read(),tab=Object.hasOwn(routes,initial)?routes[initial]:'홈',edit='',selected=today,year=today.slice(0,4),half=0,sort='points'
   if(demo){
     selected=book.events[0].day
@@ -58,7 +58,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
     if(!records.length)return '<p>저장한 출석 기록이 없습니다.</p>'
     return `<h2>참석 기록 · ${records.length}회</h2>`+table(['날짜','승','패','점수'],records.map(e=>{
       const row=e.entries.find(r=>r.id===m.id)
-      return [button(fmt(e.day),'visit',e.day),row.w,row.l,points(e,row)]
+      return [admin?button(fmt(e.day),'visit',e.day):fmt(e.day),row.w,row.l,points(e,row)]
     }))
   }
   const currentYear=Number(today.slice(0,4))
@@ -128,21 +128,11 @@ export async function startClub({$,esc,notice,today,icons,table}){
     $('people').innerHTML=list.map(m=>`<div class="line row"><span><b>${esc(m.name)}</b> <small>${m.division}부 ${m.active?'':' · 휴면'}</small></span>${button('상세','profile',m.id)}${admin?button('수정','edit',m.id):''}</div>`).join('')||
       (book.members.length?empty('조건에 맞는 회원이 없습니다.','이름이나 회원 상태를 확인하세요.'):empty('첫 회원을 등록해 주세요.','등록한 회원은 모임 출석부에 자동으로 표시됩니다.'))
   }
-  function byMeeting(){
+  function scoreForm(){
     const entries=new Map((event()?.entries||[]).map(row=>[row.id,row]))
     const members=sorted().filter(m=>m.active||entries.has(m.id))
     const days=book.events.map(e=>e.day).sort().reverse()
-    if(!admin){
-      if(!days.length)return heading('모임 기록')+empty('모임 기록이 없습니다.','다음 기록을 기다려 주세요.')
-      if(!event())selected=days[0]
-      const session=event()
-      const names=new Map(book.members.map(m=>[m.id,m.name]))
-      const rows=[...session.entries].sort((a,b)=>b.w-a.w||a.l-b.l)
-      return heading('모임별 전적',`<select id="history" aria-label="모임 선택">${options(days.map(d=>[d,fmt(d)]),selected)}</select>`)+
-        `<p>${rows.length}명 출석 · 출석 ${session.attendance}점 · 1승 ${session.win}점</p>`+
-        table(['회원','승','패','승률','점수'],rows.map(r=>[esc(names.get(r.id)),r.w,r.l,pct(r.w+r.l?r.w/(r.w+r.l):null),points(session,r)]))
-    }
-    const top=heading('출석·승패 입력')+`<div class="filters"><label>모임 날짜<input id="day" type="date" required value="${selected}"></label>
+    const top=heading('출석·승패 입력',button('닫기','cancel'))+`<div class="filters"><label>모임 날짜<input id="day" type="date" required value="${selected}"></label>
       <label>저장한 모임<select id="history">${options([['','날짜 선택'],...days.map(d=>[d,fmt(d)])],selected)}</select></label></div>`
     if(!members.length)return top+empty('활동 회원이 없습니다.','회원 메뉴에서 활동 회원을 등록하세요.')+button('회원 관리','tab','회원')
     return top+`<p>출석 ${rules().attendance}점 · 1승 ${rules().win}점</p><form id="weekly">
@@ -171,7 +161,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
     const {rows,events,attendance,best}=summary(book,year,half)
     const top=heading('기간별 통계')+`<div class="filters"><select id="year" aria-label="연도">${options(years.map(y=>[y,y+'년']),year)}</select>
       <select id="half" aria-label="기간">${options([[0,'연간'],[1,'상반기'],[2,'하반기']],half)}</select></div>`
-    if(!rows.length)return top+empty('이 기간에 기록한 모임이 없습니다.',admin?'전적의 모임별 메뉴에서 출석과 승패를 저장하세요.':'다른 기간을 선택해 주세요.')
+    if(!rows.length)return top+empty('이 기간에 기록한 모임이 없습니다.',admin?'일정 탭에서 출석과 승패를 저장하세요.':'다른 기간을 선택해 주세요.')
     const names=list=>list.map(m=>esc(m.name)).join(', ')
     rows.sort((a,b)=>(b[sort]??-1)-(a[sort]??-1)||b.count-a.count||b.w-a.w)
     return top+`<div class="leaders"><div>참석왕 <strong>${names(attendance)}</strong>${attendance[0].count}회</div>
@@ -180,7 +170,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
       <div class="line"><h2>회원별 기록</h2><select id="sort" aria-label="정렬">${options([['points','포인트순'],['count','출석순'],['rate','승률순'],['w','승수순']],sort)}</select></div>`+
       table(['회원','출석','승','패','승률','점수'],rows.map(r=>[esc(r.name),r.count,r.w,r.l,pct(r.rate),r.points]))
   }
-  let recordMode=location.hash==='#weekly'?'meetings':'players',player=''
+  let player=''
   function memberDetail(m){
     const totals={w:0,l:0,score:0,count:0}
     for(const meeting of book.events){
@@ -198,15 +188,11 @@ export async function startClub({$,esc,notice,today,icons,table}){
       <div class="actions">${button('상대 전적 보기','compare',m.id,'primary')}</div>`+historyFor(m)
   }
   function records(){
-    const switcher=`<div class="record-switch" role="group" aria-label="전적 구분">
-      <button data-do="recordMode" data-id="players" aria-pressed="${recordMode==='players'}">상대별</button>
-      <button data-do="recordMode" data-id="meetings" aria-pressed="${recordMode==='meetings'}">모임별</button></div>`
-    if(recordMode==='meetings')return switcher+byMeeting()
     const players=sorted().filter(m=>admin||m.active)
     const current=players.find(m=>m.id===player)||players[0]
-    if(!current)return switcher+empty('등록된 회원이 없습니다.','')
+    if(!current)return empty('등록된 회원이 없습니다.','')
     player=current.id
-    return switcher+heading('전적',`<select id="player" aria-label="회원 선택">${options(players.map(m=>[m.id,esc(m.name)+' · '+m.division+'부']),player)}</select>`)+
+    return heading('전적',`<select id="player" aria-label="회원 선택">${options(players.map(m=>[m.id,esc(m.name)+' · '+m.division+'부']),player)}</select>`)+
       `<section id="comparison">${comparison(current)}</section>`
   }
   let profile='',opponent=''
@@ -215,8 +201,9 @@ export async function startClub({$,esc,notice,today,icons,table}){
     const plans=(book.plans||[]).filter(p=>p.day>=today&&!book.events.some(e=>e.day===p.day))
       .sort((a,b)=>a.day.localeCompare(b.day))
     const title=heading('모임 일정',admin?button('＋ 일정 추가','plan','new','primary'):'')
-    if(!plans.length)return title+'<p>예정된 모임이 없습니다.</p>'
-    return title+plans.map(p=>{
+    const tools=admin?button('출석·성적 입력','visit',selected):''
+    if(!plans.length)return title+tools+'<p>예정된 모임이 없습니다.</p>'
+    return title+tools+plans.map(p=>{
       const weekday='일월화수목금토'[new Date(p.day).getUTCDay()]
       return `<div class="row line plan"><span><b>${esc(p.title||'청맥 모임')}</b>
         <small>${fmt(p.day)} (${weekday}) ${p.time}</small></span>
@@ -283,7 +270,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
     const member=book.members.find(m=>m.id===profile&&(admin||m.active))
     panel.innerHTML=login?loginView():member?
       memberDetail(member):
-      ({홈:home,일정:admin&&planning?planForm:upcoming,회원:members,전적:records,통계:stats})[tab]()
+      ({홈:home,일정:admin&&planning?(planning==='scores'?scoreForm:planForm):upcoming,회원:members,전적:records,통계:stats})[tab]()
     if(admin&&$('duesRows'))duesRows()
     if($('people'))people()
     if($('weekly'))totals()
@@ -301,13 +288,12 @@ export async function startClub({$,esc,notice,today,icons,table}){
     for(const id of ['query','duesSearch','duesScope','duesStatus']){
       if($(id))controls[id]=$(id).value
     }
-    return {tab,profile,edit,login,planning,selected,year,half,sort,filter,recordMode,player,opponent,
+    return {tab,profile,edit,login,planning,selected,year,half,sort,filter,player,opponent,
       duesOpen,duesYear,controls,scroll:window.scrollY}
   }
   function remember(){frames[cursor]=snapshot()}
   function key(view){
-    return [view.tab,view.profile,view.edit,view.login,view.planning,view.duesOpen,
-      view.tab==='전적'?view.recordMode:''].join('|')
+    return [view.tab,view.profile,view.edit,view.login,view.planning,view.duesOpen].join('|')
   }
   function reset(replace=false){
     if(!replace&&key(frames[cursor])!==key(snapshot())){
@@ -321,11 +307,11 @@ export async function startClub({$,esc,notice,today,icons,table}){
     remember()
   }
   function restore(view){
-    ;({tab,profile,edit,login,planning,selected,year,half,sort,filter,recordMode,player,opponent,duesOpen,duesYear}=view)
+    ;({tab,profile,edit,login,planning,selected,year,half,sort,filter,player,opponent,duesOpen,duesYear}=view)
     if(!admin){edit='';planning='';duesOpen=false;filter='전체'}
     if(admin)login=false
     if(edit&&edit!=='new'&&!book.members.some(m=>m.id===edit))edit=''
-    if(planning&&planning!=='new'&&!book.plans?.some(p=>p.day===planning))planning=''
+    if(planning&&!['new','scores'].includes(planning)&&!book.plans?.some(p=>p.day===planning))planning=''
     if(profile&&!book.members.some(m=>m.id===profile&&(admin||m.active)))profile=''
     notice('')
     render()
@@ -394,7 +380,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
       return
     }
     if(demo&&['restore','upload','backup'].includes(action))return
-    if(!admin&&!['profile','tab','visit','compare','recordMode','exitLogin'].includes(action))return
+    if(!admin&&!['profile','tab','compare','exitLogin'].includes(action))return
     if(action==='cancel'||action==='exitLogin'||(!id&&(action==='profile'||action==='plan'))){
       closeChild();return
     }
@@ -451,18 +437,16 @@ export async function startClub({$,esc,notice,today,icons,table}){
       await save(data=>{data.plans=data.plans.filter(p=>p.day!==id)})
       return
     }
-    if(action==='compare'||action==='recordMode'){
+    if(action==='compare'){
       if(!warn())return
-      if(action==='compare'){player=id;opponent=''}
-      recordMode=action==='compare'?'players':id
+      player=id;opponent=''
       profile='';tab='전적';reset();return
     }
     if(action==='visit'){
       if(!warn())return
-      profile='';planning='';selected=id;tab='전적';recordMode='meetings';edit='';reset()
+      profile='';planning='scores';selected=id;tab='일정';edit='';reset()
     }else if(action==='tab'){
       if(!warn())return
-      if(id==='전적')recordMode='players'
       if(id===tab&&(profile||edit||planning||duesOpen)&&cursor&&frames[cursor-1].tab===id){
         dirty=false;history.back();return
       }

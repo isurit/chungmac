@@ -241,8 +241,6 @@ nav svg{display:none}
 .personal div+div{border-left:1px solid var(--line)}
 .personal b{display:block;color:var(--text);margin-top:5px;font-size:clamp(15px,4.5vw,20px)}
 .personal+.actions button{width:100%}
-.record-switch{display:flex;gap:6px;margin-bottom:20px}
-.record-switch button{flex:1}
 #player{max-width:64%}
 #comparison{margin-top:12px}
 #panel .personal~h2{font-size:18px;margin:24px 0 10px}
