@@ -1,7 +1,8 @@
+import {startClub} from './club.js'
 import {createClient} from '@supabase/supabase-js'
 import {saturday,games,ranking} from './league.js'
 
-const db=CM_URL?createClient(CM_URL,CM_KEY,{auth:{persistSession:false,detectSessionInUrl:false}}):null
+const db=CM_URL&&!location.search.includes('local=1')?createClient(CM_URL,CM_KEY,{auth:{persistSession:false,detectSessionInUrl:false}}):null
 const $=id=>document.getElementById(id)
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 let rounds=[],staff=null,day='',tab='일정',editing=null,picks=[],game=-1,busy=false,loaded=false,refreshing=false
@@ -75,6 +76,9 @@ function matches(r){
   return html
 }
 const icons={
+  주간:'M4 3h16v18H4zM8 8l1 1 2-3m2 2h3M8 14l1 1 2-3m2 2h3',
+  통계:'M4 20v-6h4v6zm6 0V9h4v11zm6 0V4h4v16z',
+  앨범:'M3 4h18v16H3zM3 17l5-5 4 4 4-6 5 7M10 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
   일정:'M5 5h14a2 2 0 0 1 2 2v13H3V7a2 2 0 0 1 2-2ZM7 3v4m10-4v4M3 10h18M7 15h3',
   경기:'M2 5h20v14H2zM12 5v14M6 10h2v4H6m10-4h1v4',
   순위:'M8 20V4h8v16M2 20V10h6m8 3h6v7H2',
@@ -161,6 +165,9 @@ async function save(op,args,next='경기'){
   go(next)
   notice('저장했습니다.')
 }
+if(!db){
+  startClub({$,esc,notice,today,schedule,icons,table,next:dates[0],date}).catch(()=>notice('저장소를 열지 못했습니다. 일반 브라우저에서 다시 열어 주세요.',true))
+}else{
 $('auth').onclick=()=>run(async()=>{
   if(staff){
     staff=null;go('일정')
@@ -216,9 +223,9 @@ document.addEventListener('click',e=>{
   if(['confirm','reopen'].includes(act))run(()=>save(act,base))
 })
 render()
-if(db){
   db.channel('matches').on('postgres_changes',{event:'*',schema:'public',table:'cm_rounds'},sync).subscribe()
   sync()
   setInterval(sync,30000)
   window.addEventListener('focus',sync)
-}else notice('경기 기록과 운영진 로그인은 준비 중입니다.')
+  document.querySelector('footer').insertAdjacentHTML('beforeend',' · <a href="?local=1">이 기기 기록</a>')
+}

@@ -101,3 +101,58 @@ nav svg{display:none}
   nav button,nav button:hover{font-size:12px}
   .row{font-size:14px;padding:10px}
 }
+.club .poster[hidden]{display:none}
+.club #panel{max-width:720px;margin-inline:auto;overflow-wrap:anywhere}
+.club #panel h1{font-size:26px;margin:0}
+.club #panel>.line{margin:8px 0 18px}
+.club #panel p{font-size:14px}
+.club #panel form:not(#weekly){display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.club #panel input,.club #panel select{min-width:0;font-size:16px}
+.club input[type=date]{width:100%;appearance:none}
+.club .filters{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-bottom:16px}
+.club .filters:has(#history){grid-template-columns:1fr 1fr}
+.club label{min-width:0}
+.club details{border-top:1px solid #ccd6e8;margin-top:16px}
+.club summary{cursor:pointer;padding:14px 0;font-weight:650}
+.club .blank{border-block:1px solid #dce3ee;padding:32px 10px;text-align:center}
+.club .blank p{margin:6px 0}
+.club .danger{color:#ae301c;border-color:#e6bfbb}
+.club .check input{flex:none;accent-color:#1748ca}
+.club #weekly{display:block}
+.club .scoreline{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,clamp(56px,15vw,92px)) minmax(44px,15%);gap:6px;
+ align-items:center;text-align:center;background:white;border-bottom:1px solid #dce3ee;padding:7px 4px}
+.club .scoreline label{text-align:left;min-height:46px;gap:6px}
+.club .scoreline label span{min-width:0;word-break:break-all}
+.club .scoreline input[type=number]{text-align:center;padding:4px;width:100%;appearance:textfield}
+.club .scoreline input:disabled{opacity:.45}
+.club .scoreline:has(:checked){background:#eff4ff}
+.club output{font-weight:700;color:#1748ca}
+.club .legend{color:#526380;background:#ecf0f7;font-size:14px}
+.club .legend span:first-child{text-align:left;padding-left:6px}
+.club .savebar{position:sticky;bottom:var(--dock,0);background:#f8f9fc;padding-block:10px}
+.club .leaders{background:#1748ca;border-radius:12px;color:white;padding:6px 16px}
+.club .leaders div{display:grid;align-items:center;grid-template-columns:64px 1fr auto;gap:8px;padding:12px 0;font-size:14px}
+.club .leaders div+div{border-top:1px solid #ffffff55}
+.club .leaders strong{font-size:18px}
+.club .gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0 24px}
+.club .gallery button{padding:0;overflow:hidden;aspect-ratio:1;border:none}
+.club .gallery img{width:100%;height:100%;object-fit:cover;display:block}
+.club .photo img{width:100%;max-height:65vh;object-fit:contain}
+.club #notice:not(:empty){position:sticky;top:0;background:#eef3ff;padding:10px;z-index:2}
+.club #notice.error{background:#fff2ef}
+@media(max-width:600px){
+  .club #panel{padding:8px 0 20px}
+  .club #panel h1{font-size:23px}
+  .club header small{font-size:12px}
+  .club .row{padding:9px 10px}
+  .club .row small{margin-left:5px}
+  .club .filters select,.club .filters input{width:100%;padding:8px}
+  .club #panel input[type=checkbox]{width:22px}
+  .club .scoreline input[type=number]::-webkit-inner-spin-button{appearance:none}
+  .club .scoreline label{font-size:15px}
+  .club td:first-child{max-width:24vw;word-break:break-all}
+}
+
+.club #panel table:has([data-do="visit"]) td:first-child{max-width:none}
+.club [data-do="visit"]{padding:4px 8px;color:#1645bc}
+.club .danger{margin-top:16px}

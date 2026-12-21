@@ -1,0 +1,258 @@
+import {points,summary,validDay,validate} from './records.js'
+import {imageBlob,openStore} from './storage.js'
+
+export async function startClub({$,esc,notice,today,schedule,icons,table,next,date}){
+  const panel=$('panel'),nav=$('nav')
+  const storage=await openStore()
+  const routes={schedule:'일정',members:'회원',weekly:'주간',stats:'통계',album:'앨범'}
+  const initial=location.hash.slice(1)
+  let book=await storage.read(),tab=Object.hasOwn(routes,initial)?routes[initial]:'일정',edit='',selected=today,year=today.slice(0,4),half=0,sort='points'
+  let filter='전체',photos=[],photo='',photoDay=today,urls=[],busy=false,dirty=false
+  const button=(text,action,id='',cls='')=>`<button type="button" data-do="${action}" data-id="${id}" class="${cls}">${text}</button>`
+  const primary=text=>`<button class="primary">${text}</button>`
+  const options=(list,value)=>list.map(([id,label])=>`<option value="${id}" ${value==id?'selected':''}>${label}</option>`).join('')
+  const number=(name,label,value,min=0)=>`<label>${label}<input name="${name}" type="number" inputmode="numeric" min="${min}" max="9999" required value="${value}"></label>`
+  const fmt=day=>day.replaceAll('-','.')
+  const pct=n=>n===null?'–':+(n*100).toFixed(1)+'%'
+  const sorted=()=>[...book.members].sort((a,b)=>a.name.localeCompare(b.name,'ko'))
+  const event=()=>book.events.find(e=>e.day===selected)
+  const rules=()=>event()||book.rules
+  const heading=(title,action='')=>`<div class="line"><h1>${title}</h1>${action}</div>`
+  const empty=(title,body)=>`<div class="blank"><strong>${title}</strong><p>${body}</p></div>`
+  const tools=()=>`<details><summary>배점과 통계 기준</summary>
+    <form id="rules">${number('attendance','출석 1회당 점수',book.rules.attendance)}${number('win','1승당 점수',book.rules.win)}${number('min','최고 승률 최소 경기 수',book.rules.min,1)}
+    ${primary('기준 저장')}</form><p>배점은 새 모임부터 적용합니다. 최소 경기 수는 모든 기간의 통계에 적용합니다.</p></details>
+    <details><summary>기록 백업 및 복원</summary><p>회원과 주간 기록, 배점을 포함합니다. 사진은 별도로 보관하세요. 브라우저 데이터를 지우면 이 기기의 기록이 사라집니다.</p>
+    ${button('백업 내려받기','backup')}<form id="restore"><label>백업 선택<input type="file" name="file" accept="application/json,.json" required></label>${primary('복원')}</form></details>`
+  function historyFor(m){
+    const records=book.events.filter(e=>e.entries.some(r=>r.id===m.id)).sort((a,b)=>b.day.localeCompare(a.day))
+    if(!records.length)return '<p>저장한 출석 기록이 없습니다.</p>'
+    return `<h2>참석 기록 · ${records.length}회</h2>`+table(['날짜','승','패','점수'],records.map(e=>{
+      const row=e.entries.find(r=>r.id===m.id)
+      return [button(fmt(e.day),'visit',e.day),row.w,row.l,points(e,row)]
+    }))
+  }
+  function members(){
+    const m=book.members.find(p=>p.id===edit)
+    if(edit)return heading(m?'회원 수정':'회원 추가',button('취소','cancel'))+`<form id="person">
+      <label>회원 이름<input name="name" required maxlength="40" autocomplete="off" value="${esc(m?.name||'')}"></label>
+      <label>부수<select name="division">${options(Array.from({length:11},(_,i)=>[i+1,(i+1)+'부']),m?.division||6)}</select></label>
+      <label class="check"><input type="checkbox" name="active" ${m?.active===false?'':'checked'}>활동 중</label>
+      ${primary(m?'수정 저장':'회원 등록')}</form>`+(m?historyFor(m)+button('회원 삭제','delete',m.id,'danger'):'')
+    const active=book.members.filter(m=>m.active).length
+    const counts={'전체':book.members.length,'활동':active,'휴면':book.members.length-active}
+    return heading('회원 관리',button('＋ 회원 추가','edit','new','primary'))+
+      `<div class="filters"><input type="search" id="query" placeholder="이름 검색" aria-label="이름 검색">
+      <select id="status" aria-label="회원 상태">${options(Object.entries(counts).map(([k,n])=>[k,k+' '+n+'명']),filter)}</select></div>
+      <div id="people"></div>`+tools()
+  }
+  function people(){
+    const query=$('query').value.trim().toLowerCase()
+    const list=sorted().filter(m=>(filter==='전체'||m.active===(filter==='활동'))&&m.name.toLowerCase().includes(query))
+    $('people').innerHTML=list.map(m=>`<div class="line row"><span><b>${esc(m.name)}</b> <small>${m.division}부 ${m.active?'':' · 휴면'}</small></span>${button('수정','edit',m.id)}</div>`).join('')||
+      (book.members.length?empty('조건에 맞는 회원이 없습니다.','이름이나 회원 상태를 확인하세요.'):empty('첫 회원을 등록해 주세요.','등록한 회원은 주간 출석부에 자동으로 표시됩니다.'))
+  }
+  function weekly(){
+    const entries=new Map((event()?.entries||[]).map(row=>[row.id,row]))
+    const members=sorted().filter(m=>m.active||entries.has(m.id))
+    const days=book.events.map(e=>e.day).sort().reverse()
+    const top=heading('주간 기록')+`<div class="filters"><label>모임 날짜<input id="day" type="date" required value="${selected}"></label>
+      <label>저장한 모임<select id="history">${options([['','날짜 선택'],...days.map(d=>[d,fmt(d)])],selected)}</select></label></div>`
+    if(!members.length)return top+empty('활동 회원이 없습니다.','회원 메뉴에서 활동 회원을 등록하세요.')+button('회원 관리','tab','회원')
+    return top+`<p>출석 ${rules().attendance}점 · 1승 ${rules().win}점</p><form id="weekly">
+      <div class="sheet"><div class="scoreline legend"><span>참석 회원</span><span>승</span><span>패</span><span>점수</span></div>
+      ${members.map(m=>{
+        const rec=entries.get(m.id)
+        return `<div class="scoreline" data-member="${m.id}"><label class="check"><input type="checkbox" ${rec?'checked':''}><span>${esc(m.name)}</span></label>${['w','l'].map((key,i)=>`<input type="number" name="${key}" aria-label="${esc(m.name)} ${i?'패':'승'}" min="0" max="9999" required inputmode="numeric" value="${rec?.[key]??0}" ${rec?'':'disabled'}>`).join('')}<output>–</output></div>`
+      }).join('')}</div><div class="line savebar"><b id="total"></b>${primary('기록 저장')}</div></form>
+      ${event()?button('이 모임 삭제','removeDay','','danger'):''}`
+  }
+  function totals(){
+    const result=[]
+    for(const line of panel.querySelectorAll('[data-member]')){
+      const [check,w,l]=line.querySelectorAll('input')
+      w.disabled=l.disabled=!check.checked
+      const row={id:line.dataset.member,w:+w.value,l:+l.value}
+      line.querySelector('output').value=check.checked?points(rules(),row):'–'
+      if(check.checked)result.push(row)
+    }
+    $('total').textContent=result.length+'명 출석'
+    return result
+  }
+  function stats(){
+    const years=[...new Set([today.slice(0,4),...book.events.map(e=>e.day.slice(0,4))])].sort().reverse()
+    if(!years.includes(year))year=years[0]
+    const {rows,events,attendance,best}=summary(book,year,half)
+    const top=heading('기간별 통계')+`<div class="filters"><select id="year" aria-label="연도">${options(years.map(y=>[y,y+'년']),year)}</select>
+      <select id="half" aria-label="기간">${options([[0,'연간'],[1,'상반기'],[2,'하반기']],half)}</select></div>`
+    if(!rows.length)return top+empty('이 기간에 기록한 모임이 없습니다.','주간 메뉴에서 출석과 승패를 저장하세요.')
+    const names=list=>list.map(m=>esc(m.name)).join(', ')
+    rows.sort((a,b)=>(b[sort]??-1)-(a[sort]??-1)||b.count-a.count||b.w-a.w)
+    return top+`<div class="leaders"><div>참석왕 <strong>${names(attendance)}</strong>${attendance[0].count}회</div>
+      <div>최고 승률 <strong>${names(best)||'해당 회원 없음'}</strong>${best.length?pct(best[0].rate):''}</div></div>
+      <p>모임 ${events.length}회 · 최고 승률은 ${book.rules.min}경기 이상 참가한 회원 중 선정</p>
+      <div class="line"><h2>회원별 기록</h2><select id="sort" aria-label="정렬">${options([['points','포인트순'],['count','출석순'],['rate','승률순'],['w','승수순']],sort)}</select></div>`+
+      table(['회원','출석','승','패','승률','점수'],rows.map(r=>[esc(r.name),r.count,r.w,r.l,pct(r.rate),r.points]))
+  }
+  function album(){
+    const img=p=>{
+      const url=URL.createObjectURL(p.blob)
+      urls.push(url)
+      return `<img loading="lazy" alt="${esc(p.caption||p.day+' 모임 사진')}" src="${url}">`
+    }
+    const p=photos.find(item=>item.id===photo)
+    if(p)return heading(fmt(p.day),button('앨범으로','view'))+`<div class="photo">${img(p)}<p>${esc(p.caption)}</p></div>`+button('사진 삭제','erase',p.id,'danger')
+    return heading('포토 앨범')+`<form id="upload"><label>촬영일<input name="day" type="date" required value="${photoDay}"></label>
+      <label>사진 설명<input name="caption" maxlength="100" placeholder="선택 사항"></label>
+      <label>사진 선택<input type="file" name="images" accept="image/jpeg,image/png,image/webp" multiple required></label>${primary('사진 추가')}</form>
+      <p>이 브라우저에만 축소본을 저장합니다. 원본은 따로 보관하세요.</p>`+
+      [...new Set(photos.map(p=>p.day))].sort().reverse().map(d=>`<h2>${fmt(d)}</h2><div class="gallery">${photos.filter(p=>p.day===d).map(p=>button(img(p),'view',p.id)).join('')}</div>`).join('')
+  }
+  function render(){
+    urls.forEach(url=>URL.revokeObjectURL(url));urls=[]
+    history.replaceState(null,'','#'+Object.keys(routes).find(k=>routes[k]===tab))
+    document.body.dataset.tab=tab
+    document.body.classList.add('club')
+    document.querySelector('.poster').hidden=tab!=='일정'
+    $('headline').innerHTML=`<b>${next.slice(0,4)}년 · 다음 정기전</b><h1>${date(next)}</h1><span>매월 네 번째 토요일</span>`
+    const tabs=['일정','회원','주간','통계','앨범']
+    nav.innerHTML=tabs.map(t=>button(`<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="${icons[t]}"/></svg>`+t,'tab',t)).join('')
+    nav.children[tabs.indexOf(tab)].setAttribute('aria-current','page')
+    panel.innerHTML=({일정:schedule,회원:members,주간:weekly,통계:stats,앨범:album})[tab]()
+    if($('people'))people()
+    if($('weekly'))totals()
+    dirty=false
+  }
+  function warn(){return !dirty||confirm('저장하지 않은 변경을 버리고 이동할까요?')}
+  function reset(){
+    notice('')
+    render()
+    window.scrollTo(0,0)
+  }
+  async function save(change){
+    const data=structuredClone(book)
+    change(data)
+    book=await storage.write(data,book.rev)
+    edit=''
+    reset()
+    notice('이 브라우저에 저장했습니다.')
+  }
+  async function perform(fn){
+    if(busy)return
+    busy=true
+    panel.inert=nav.inert=true
+    try{await fn()}catch(e){
+      notice(e.message==='conflict'?'다른 탭에서 먼저 저장했습니다. 새로고침 후 다시 입력하세요.':
+        e.name==='QuotaExceededError'?'저장 공간이 부족합니다. 기록을 백업하고 공간을 확보하세요.':
+        e.message==='invalid'||e.name==='SyntaxError'?'데이터 형식이 올바르지 않습니다. 입력값이나 백업을 확인하세요.':
+        '처리하지 못했습니다. 입력값과 브라우저 저장 공간을 확인하세요.',true)
+    }finally{busy=false;panel.inert=nav.inert=false}
+  }
+  async function handle(action,id){
+    if(action==='visit'){
+      if(!warn())return
+      selected=id;tab='주간';edit='';reset()
+    }else if(action==='tab'){
+      if(!warn())return
+      if(id==='앨범')photos=await storage.photos()
+      else photos=[]
+      tab=id;edit='';photo='';reset()
+    }else if(action==='edit'||action==='cancel'){
+      if(!warn())return
+      edit=id;reset()
+      if(edit)$('person').elements.namedItem('name').focus()
+    }else if(action==='delete'){
+      const m=book.members.find(m=>m.id===id)
+      if(book.events.some(e=>e.entries.some(r=>r.id===id))){
+        if(confirm(m.name+' 회원의 출석과 성적도 모두 삭제됩니다. 혼자 출석한 모임도 삭제됩니다. 기록을 보존하려면 취소하고 활동 중을 해제하세요. 삭제할까요?')){
+          await save(data=>{
+            data.members=data.members.filter(p=>p.id!==id)
+            for(const e of data.events)e.entries=e.entries.filter(r=>r.id!==id)
+            data.events=data.events.filter(e=>e.entries.length)
+          })
+        }
+      }else if(confirm(m.name+' 회원을 삭제할까요?'))await save(data=>{data.members=data.members.filter(p=>p.id!==id)})
+    }else if(action==='removeDay'){
+      if(confirm(selected+' 모임의 출석, 성적과 포인트를 모두 삭제할까요?'))await save(data=>{data.events=data.events.filter(e=>e.day!==selected)})
+    }else if(action==='backup'){
+      const link=document.createElement('a')
+      link.href=URL.createObjectURL(new Blob([JSON.stringify(book)],{type:'application/json'}))
+      link.download='청맥-'+today+'.json';link.click()
+      setTimeout(()=>URL.revokeObjectURL(link.href),10000)
+    }else if(action==='view'){
+      if(!warn())return
+      photo=id;reset()
+    }else if(action==='erase'&&confirm('이 사진을 앨범에서 삭제할까요?')){
+      await storage.album([],id);photos=await storage.photos();photo='';reset()
+    }
+  }
+  document.addEventListener('click',e=>{
+    const el=e.target.closest('[data-do]')
+    if(el)perform(()=>handle(el.dataset.do,el.dataset.id))
+  })
+  panel.addEventListener('input',e=>{
+    if(e.target.id==='query')return people()
+    if(e.target.form)dirty=true
+    if(e.target.form?.id==='weekly')totals()
+  })
+  panel.addEventListener('change',e=>{
+    const {id,value}=e.target
+    if(id==='status'){filter=value;people();return}
+    if(id==='day'||id==='history'){
+      if(!validDay(value)||!warn()){
+        $('day').value=selected
+        $('history').value=event()?selected:''
+        return
+      }
+      selected=value
+    }else if(id==='year')year=value
+    else if(id==='half')half=+value
+    else if(id==='sort')sort=value
+    else return
+    notice('');render()
+  })
+  panel.addEventListener('submit',e=>{
+    e.preventDefault()
+    const form=e.target,fields=new FormData(form),v=Object.fromEntries(fields)
+    perform(async()=>{
+      if(form.id==='person'){
+        const name=v.name.trim()
+        if(!name||book.members.some(m=>m.id!==edit&&m.name.toLowerCase()===name.toLowerCase()))return notice('이름을 입력하고 동명이인은 구분해 주세요.',true)
+        const m={id:edit==='new'?crypto.randomUUID():edit,name,division:+v.division,active:!!v.active}
+        filter='전체'
+        await save(data=>{
+          if(edit==='new')data.members.push(m)
+          else data.members=data.members.map(p=>p.id===edit?m:p)
+        })
+      }else if(form.id==='weekly'){
+        const entries=totals()
+        if(!entries.length)return notice('참석한 회원을 한 명 이상 선택하세요.',true)
+        const {attendance,win}=rules()
+        await save(data=>{
+          data.events=data.events.filter(e=>e.day!==selected)
+          data.events.push({day:selected,attendance,win,entries})
+        })
+      }else if(form.id==='rules'){
+        await save(data=>{data.rules={attendance:+v.attendance,win:+v.win,min:+v.min}})
+      }else if(form.id==='restore'){
+        const data=validate(JSON.parse(await v.file.text()))
+        if(confirm('현재 회원과 주간 기록을 백업의 회원 '+data.members.length+'명, 모임 '+data.events.length+'회로 교체할까요? 사진은 유지됩니다.')){
+          await save(d=>{d.members=data.members;d.events=data.events;d.rules=data.rules})
+        }
+      }else if(form.id==='upload'){
+        const added=[]
+        notice('사진을 저장하고 있습니다.')
+        for(const file of fields.getAll('images')){
+          if(!/^image\/(jpeg|png|webp)$/.test(file.type))return notice('JPG, PNG, WebP 사진을 선택하세요.',true)
+          added.push({id:crypto.randomUUID(),day:v.day,caption:v.caption,blob:await imageBlob(file)})
+        }
+        await storage.album(added);photos=await storage.photos();photoDay=v.day;reset()
+        notice(added.length+'장을 저장했습니다.')
+      }
+    })
+  })
+  window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}})
+  if(tab==='앨범')photos=await storage.photos()
+  $('auth').insertAdjacentHTML('afterend','<small>이 브라우저에만 저장</small>')
+  render()
+}
