@@ -840,9 +840,14 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
   }
   else if(cloud){
     auth.hidden=false
-    auth.textContent='로그아웃'
+    auth.textContent='잠금'
     auth.setAttribute('aria-pressed','true')
-    auth.onclick=()=>{if(!busy&&warn()){dirty=false;cloud.logout()}}
+    auth.onclick=()=>{
+      if(busy||!warn())return
+      if(drafts.size&&!confirm('잠그면 게시하지 않은 회차 초안이 사라집니다. 잠글까요?'))return
+      dirty=false
+      location.reload()
+    }
   }
   else $('auth').insertAdjacentHTML('afterend','<small>이 브라우저에만 저장</small>')
   reset(true)

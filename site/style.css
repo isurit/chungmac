@@ -338,3 +338,13 @@ nav svg{display:none}
 }
 
 .club nav:empty{display:none}
+
+.club #panel .access{display:grid;gap:16px;max-width:400px;margin:28px auto}
+.club #panel .access p{margin:0;font-size:17px}
+.club .access small{font-size:16px}
+.club .access label{font-size:18px;gap:8px}
+.club #panel .access input[type=password]{width:100%;font-size:22px;letter-spacing:.35em}
+.club .access input::placeholder{font-size:17px;letter-spacing:normal}
+.club .access button{font-size:18px;min-height:52px}
+.club .access .check{display:flex;align-items:center;min-height:44px}
+.club .access .check input{width:22px;height:22px}
