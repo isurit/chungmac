@@ -74,6 +74,14 @@ function matches(r){
   if(admin()&&done===all.length)html+='<div class="actions">'+(r.locked?btn('다시 열기','reopen'):btn('결과 확정','confirm','','primary'))+'</div>'
   return html
 }
+const icons={
+  일정:'M5 5h14a2 2 0 0 1 2 2v13H3V7a2 2 0 0 1 2-2ZM7 3v4m10-4v4M3 10h18M7 15h3',
+  경기:'M2 5h20v14H2zM12 5v14M6 10h2v4H6m10-4h1v4',
+  순위:'M8 20V4h8v16M2 20V10h6m8 3h6v7H2',
+  전적:'M3 4v16h18M6 15l5-6 4 3 6-7',
+  회원:'M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM3 21a8 6 0 0 1 16 0',
+  '회차 추가':'M3 12a9 9 0 1 1 18 0 9 9 0 1 1-18 0ZM8 12h8m-4-4v8'
+}
 function render(){
   const r=current(), matchTab=['경기','순위','참가자'].includes(tab)
   const d=matchTab&&r?r.day:dates[0]
@@ -81,7 +89,12 @@ function render(){
   $('auth').hidden=!db
   $('auth').textContent=staff?'로그아웃':tab==='로그인'?'취소':'운영진 로그인'
   const tabs=['일정','경기','순위','전적',...(staff?['회원']:[]),...(admin()?['회차 추가']:[])]
-  $('nav').innerHTML=tabs.map(t=>btn(t,'tab',t).replace('<button',t===tab?'<button aria-current="page"':'<button')).join('')
+  document.body.dataset.tab=tab
+  $('nav').innerHTML=tabs.map(t=>{
+    const icon=`<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="${icons[t]}"/></svg>`
+    const active=t===(tab==='참가자'?'경기':tab)
+    return btn(icon+t,'tab',t).replace('<button',active?'<button aria-current="page"':'<button')
+  }).join('')
   $('panel').innerHTML=tab==='일정'?schedule():tab==='로그인'?
     '<h2>운영진 로그인</h2><form id="login"><label>이메일<input name="email" type="email" autocomplete="username" required></label><label>비밀번호<input name="password" type="password" autocomplete="current-password" required></label>'+submit('로그인')+'</form>':
     tab==='회원'?members():tab==='참가자'?roster():tab==='회차 추가'?
@@ -89,6 +102,7 @@ function render(){
     tab==='전적'?stats():r?matches(r):'<p>아직 등록된 회차가 없습니다.</p>'
 }
 function go(t){
+  if(tab!==t)window.scrollTo(0,0)
   tab=t;game=-1;editing=null
   if(db&&loaded)notice('')
   render()
@@ -106,7 +120,7 @@ async function load(){
   if(error)throw error
   if(staff)staff=await rpc('list')
   if(request!==version)return
-  rounds=data
+  rounds=data.map(r=>({...r,day:r.day.slice(0,10)}))
   if(!current())day=rounds.find(r=>r.day<=today)?.day||rounds.at(-1)?.day||''
   loaded=true
 }
@@ -184,7 +198,12 @@ document.addEventListener('click',e=>{
   if(act==='cancel')return go(tab==='회원'?'회원':'경기')
   if(act==='edit'){editing=staff.members.find(m=>m.id===id);render();$('member').elements.namedItem('name').focus();return}
   if(act==='pick'){picks=r.players.map(p=>p.id).filter(id=>staff.members.some(m=>m.id===id&&m.active));return go('참가자')}
-  if(act==='game'){game=game===+id?-1:+id;render();return}
+  if(act==='game'){
+    game=game===+id?-1:+id
+    render()
+    document.querySelector('.choices')?.parentElement.scrollIntoView({block:'nearest'})
+    return
+  }
   const base={day,rev:r.rev}
   if(act==='roster'){
     if(picks.length<2)return notice('두 명 이상 선택하세요.',true)
@@ -202,4 +221,4 @@ if(db){
   sync()
   setInterval(sync,30000)
   window.addEventListener('focus',sync)
-}else notice('정기전 예정일을 먼저 공개합니다. 경기 기록과 운영진 로그인은 준비 중입니다.')
+}else notice('경기 기록과 운영진 로그인은 준비 중입니다.')
