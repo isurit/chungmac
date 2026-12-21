@@ -11,10 +11,12 @@ export async function startClub({$,esc,notice,today,icons,table}){
   const storage=CM_DEMO?demoStore(today):await openStore()
   let admin=!demo,login=false
   const auth=$('auth')
-  const routes={home:'홈',schedule:'일정',members:'회원',records:'전적',stats:'통계'}
-  routes.rounds='회차'
+  const publicRoutes={home:'홈',schedule:'일정',members:'회원',records:'전적',stats:'통계'}
+  const routes={...publicRoutes,rounds:'회차',dues:'회비'}
+  const visibleTabs=()=>Object.values(admin?routes:publicRoutes)
+  const resolveTab=route=>Object.hasOwn(admin?routes:publicRoutes,route)?routes[route]:'홈'
   const initial=location.hash.slice(1)
-  let book=await storage.read(),tab=(admin||initial!=='rounds')&&Object.hasOwn(routes,initial)?routes[initial]:'홈',edit='',selected=today,year=today.slice(0,4),half=0,sort='points'
+  let book=await storage.read(),tab=resolveTab(initial),edit='',selected=today,year=today.slice(0,4),half=0,sort='points'
   if(demo){
     selected=book.events[0].day
     year=selected.slice(0,4)
@@ -63,12 +65,12 @@ export async function startClub({$,esc,notice,today,icons,table}){
     }))
   }
   const currentYear=Number(today.slice(0,4))
-  let duesOpen=false,duesYear=currentYear
+  let duesYear=currentYear
   const duesLabels={none:'미납',first:'상반기 납부',second:'하반기 납부',both:'분납 완료',annual:'연납 완료'}
   const duesFilters={unpaid:'미납 전체',first:'상반기 미납',second:'하반기 미납',none:'전액 미납',partial:'한 반기 납부',full:'완납',annual:'연납',all:'전체 회원'}
   const duesDetails={...duesLabels,first:'하반기 미납',second:'상반기 미납',none:'전액 미납'}
   function duesView(){
-    return heading('회비 관리',button('회원 목록','members'))+
+    return heading('회비 관리')+
       `<div class="line dues-year">${button('이전 연도','duesYear','-1')}<b>${duesYear}년</b>${button('다음 연도','duesYear','1')}</div>
       <div class="line dues-summary"><select id="duesScope" aria-label="회원 범위"><option value="active">활동 회원</option><option value="all">휴면 포함</option></select>
       <div><b id="duesCounts"></b><small id="duesFull"></small></div></div>
@@ -108,7 +110,6 @@ export async function startClub({$,esc,notice,today,icons,table}){
     const m=book.members.find(p=>p.id===edit)
     if(!admin)return heading('회원 명단',`<small>활동 회원 ${book.members.filter(m=>m.active).length}명</small>`)+
       '<input type="search" id="query" placeholder="이름 검색" aria-label="이름 검색"><div id="people"></div>'
-    if(duesOpen)return duesView()
     if(edit)return heading(m?'회원 수정':'회원 추가',button('취소','cancel'))+`<form id="person">
       <label>회원 이름<input name="name" required maxlength="40" autocomplete="off" value="${esc(m?.name||'')}"></label>
       <label>부수<select name="division">${options(Array.from({length:11},(_,i)=>[i+1,(i+1)+'부']),m?.division||6)}</select></label>
@@ -118,7 +119,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
     const counts={'전체':book.members.length,'활동':active,'휴면':book.members.length-active}
     const {counts:fees}=duesList(book.members.filter(m=>m.active),currentYear,'unpaid')
     return heading('회원 관리',button('＋ 회원 추가','edit','new','primary'))+
-      `<button type="button" class="dues-link" data-do="dues"><b>${currentYear}년 회비 관리<small>활동 회원 기준</small></b><span>미납 ${fees.unpaid}명 보기 ›</span></button>
+      `<button type="button" class="dues-link" data-do="tab" data-id="회비"><b>${currentYear}년 회비 관리<small>활동 회원 기준</small></b><span>미납 ${fees.unpaid}명 보기 ›</span></button>
       <div class="filters"><input type="search" id="query" placeholder="이름 검색" aria-label="이름 검색">
       <select id="status" aria-label="회원 상태">${options(Object.entries(counts).map(([k,n])=>[k,k+' '+n+'명']),filter)}</select></div>
       <div id="people"></div>`+tools()
@@ -289,7 +290,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
         <div class="actions">${button('결과 수정','roundGames')}${pending?'':button('결과 게시','roundPublish','','primary')}</div>`)
   }
   function goRound(stage='',day=today,replace=false){
-    tab='회차';planning=stage;selected=day;profile=edit='';duesOpen=false;dirty=false
+    tab='회차';planning=stage;selected=day;profile=edit='';dirty=false
     reset(replace)
   }
   function updateRoster(){
@@ -490,15 +491,13 @@ export async function startClub({$,esc,notice,today,icons,table}){
       auth.setAttribute('aria-pressed',String(admin))
       auth.title=admin?'관리자 모드 종료':'관리자 모드'
     }
-    $('roundShortcut').hidden=!admin
-    $('duesShortcut').hidden=!admin||duesOpen
-    const tabs=['홈','일정','회원','전적','통계']
+    const tabs=visibleTabs()
     nav.innerHTML=tabs.map(t=>button(`<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="${icons[t]}"/></svg>`+t,'tab',t)).join('')
     if(tabs.includes(tab))nav.children[tabs.indexOf(tab)].setAttribute('aria-current','page')
     const member=book.members.find(m=>m.id===profile&&(admin||m.active))
     panel.innerHTML=login?loginView():member?
       memberDetail(member):
-      ({홈:home,회차:admin?roundView:home,일정:admin&&planning?planForm:upcoming,회원:members,전적:records,통계:stats})[tab]()
+      ({홈:home,회차:admin?roundView:home,회비:admin?duesView:home,일정:admin&&planning?planForm:upcoming,회원:members,전적:records,통계:stats})[tab]()
     if(admin&&$('duesRows'))duesRows()
     if($('people'))people()
     if($('completion')){updateGames();bindGameBoard()}
@@ -517,11 +516,11 @@ export async function startClub({$,esc,notice,today,icons,table}){
       if($(id))controls[id]=$(id).value
     }
     return {tab,profile,edit,login,planning,selected,year,half,sort,filter,player,opponent,
-      duesOpen,duesYear,controls,scroll:window.scrollY}
+      duesYear,controls,scroll:window.scrollY}
   }
   function remember(){frames[cursor]=snapshot()}
   function key(view){
-    return [view.tab,view.profile,view.edit,view.login,view.planning,view.duesOpen,view.tab==='회차'?view.selected:''].join('|')
+    return [view.tab,view.profile,view.edit,view.login,view.planning,view.tab==='회차'?view.selected:''].join('|')
   }
   function reset(replace=false){
     if(!replace&&key(frames[cursor])!==key(snapshot())){
@@ -535,8 +534,8 @@ export async function startClub({$,esc,notice,today,icons,table}){
     remember()
   }
   function restore(view){
-    ;({tab,profile,edit,login,planning,selected,year,half,sort,filter,player,opponent,duesOpen,duesYear}=view)
-    if(!admin){edit='';planning='';duesOpen=false;filter='전체';if(tab==='회차')tab='홈'}
+    ;({tab,profile,edit,login,planning,selected,year,half,sort,filter,player,opponent,duesYear}=view)
+    if(!admin){edit='';planning='';filter='전체';if(!visibleTabs().includes(tab))tab='홈'}
     if(admin)login=false
     if(edit&&edit!=='new'&&!book.members.some(m=>m.id===edit))edit=''
     if(tab==='일정'&&planning&&planning!=='new'&&!book.plans?.some(p=>p.day===planning))planning=''
@@ -555,8 +554,8 @@ export async function startClub({$,esc,notice,today,icons,table}){
     if(target?.session!==session||!frames[target.cursor]){
       if(!warn()){history.pushState({session,cursor},'',url());return}
       const route=location.hash.slice(1)
-      tab=(admin||route!=='rounds')&&Object.hasOwn(routes,route)?routes[route]:'홈'
-      profile=edit=planning='';login=duesOpen=false
+      tab=resolveTab(route)
+      profile=edit=planning='';login=false
       cursor=0;frames.length=0;reset(true);return
     }
     if(busy||!warn()){
@@ -586,7 +585,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
     if(!warn())return
     dirty=false
     if(cursor>0){history.back();return}
-    login=false;profile=edit=planning='';duesOpen=false
+    login=false;profile=edit=planning=''
     reset(true)
   }
   async function save(change){
@@ -626,19 +625,11 @@ export async function startClub({$,esc,notice,today,icons,table}){
     if(action==='cancel'||action==='exitLogin'||(!id&&(action==='profile'||action==='plan'))){
       closeChild();return
     }
-    if(action==='members'&&cursor&&frames[cursor-1].tab==='회원'&&!frames[cursor-1].edit&&!frames[cursor-1].profile){
-      closeChild();return
-    }
-    if(action==='dues'||action==='members'){
-      if(!warn())return
-      tab='회원';profile='';edit='';planning=''
-      duesOpen=action==='dues';duesYear=currentYear;reset();return
-    }
-    if(action==='duesFilter'&&duesOpen){
+    if(action==='duesFilter'&&tab==='회비'){
       $('duesStatus').value=$('duesStatus').value===id?'unpaid':id
       duesRows();return
     }
-    if(action==='copyDues'&&duesOpen){
+    if(action==='copyDues'&&tab==='회비'){
       const {list}=currentDues()
       const label=duesFilters[$('duesStatus').value]
       const text=[duesYear+'년 회비 · '+label+' '+list.length+'명',...list.map(r=>r.member.name+' · '+duesDetails[r.state])].join('\n')
@@ -659,7 +650,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
       $('duesFeedback').textContent=''
       duesRows();return
     }
-    if(action==='paid'&&duesOpen){
+    if(action==='paid'&&tab==='회비'){
       const data=structuredClone(book)
       const member=data.members.find(m=>m.id===id)
       if(period==='annual'&&duesFor(member,duesYear).annual&&!confirm(member.name+' 회원의 연납을 취소하고 두 반기를 모두 미납으로 바꿀까요?'))return
@@ -685,11 +676,16 @@ export async function startClub({$,esc,notice,today,icons,table}){
       profile='';tab='전적';reset();return
     }
     if(action==='tab'){
-      if(!warn())return
-      if(id===tab&&(profile||edit||planning||duesOpen)&&cursor&&frames[cursor-1].tab===id){
+      if(!visibleTabs().includes(id)||!warn())return
+      if(id==='회비'){
+        if(tab==='회비')return
+        duesYear=currentYear
+      }
+      if(id==='회차')return goRound()
+      if(id===tab&&(profile||edit||planning)&&cursor&&frames[cursor-1].tab===id){
         dirty=false;history.back();return
       }
-      duesOpen=false;profile='';planning='';login=false;tab=id;edit='';reset()
+      profile='';planning='';login=false;tab=id;edit='';reset()
     }else if(action==='edit'){
       if(!warn())return
       edit=id;reset()
@@ -807,8 +803,8 @@ export async function startClub({$,esc,notice,today,icons,table}){
     if(!warn())return
     remember()
     const exiting=admin
-    duesOpen=false;edit='';planning='';profile='';filter='전체'
-    if(admin){admin=false;if(tab==='회차')tab='홈'}
+    edit='';planning='';profile='';filter='전체'
+    if(admin){admin=false;if(!visibleTabs().includes(tab))tab='홈'}
     else login=!login
     reset(exiting)
     if(login)$('demo-login').elements.namedItem('pin').focus()

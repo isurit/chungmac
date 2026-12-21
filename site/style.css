@@ -222,7 +222,6 @@ nav svg{display:none}
 
 #auth[aria-pressed=false]{color:var(--muted);background:var(--bg);border-color:var(--line)}
 #auth[aria-pressed=true]{color:var(--accent-contrast);background:var(--accent);border-color:var(--accent)}
-#duesShortcut{background:var(--panel);color:var(--accent);border-color:var(--line)}
 .personal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-block:1px solid var(--line);padding:16px 0;text-align:center}
 .personal div{font-size:13px;color:var(--muted)}
 .personal div+div{border-left:1px solid var(--line)}
@@ -232,8 +231,6 @@ nav svg{display:none}
 #comparison{margin-top:12px}
 #panel .personal~h2{font-size:18px;margin:24px 0 10px}
 
-#roundShortcut{margin-left:auto;color:var(--accent);border-color:var(--line)}
-.club[data-tab="회차"] #roundShortcut{background:var(--selection);border-color:var(--accent)}
 .club[data-tab="회차"] #panel h2{margin:24px 0 10px;font-size:18px}
 .club[data-tab="회차"] .row small{display:block}
 .roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}
@@ -244,7 +241,6 @@ nav svg{display:none}
 #band{width:100%;height:14em;font:inherit;font-size:14px;padding:12px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px}
 @media(max-width:390px){
   .club header .line{gap:5px}
-  .club header button:not(.home){padding:6px;font-size:13px}
   .roster label{font-size:14px;gap:6px}
 }
 #transferText{resize:vertical;width:100%;min-height:120px;font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
