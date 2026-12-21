@@ -1,0 +1,56 @@
+*{box-sizing:border-box}
+body{margin:0;color:#14264a;background:#f8f9fc;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
+.wrap{width:min(940px,92%);margin:auto}
+.line,form,.actions,nav,header a{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.line{justify-content:space-between}
+header a{font-size:22px;font-weight:850;text-decoration:none;color:inherit;letter-spacing:-.04em;gap:7px}
+header .line{min-height:80px}
+button,input,select{font:inherit;min-height:44px;padding:8px 14px;border:1px solid #c6cfdf;border-radius:8px;color:inherit;background:white;max-width:100%}
+button,select{cursor:pointer}
+button{font-size:15px;font-weight:650}
+button:hover,button[aria-pressed=true]{color:#123bad;background:#e9efff;border-color:#164bc8}
+button:disabled{opacity:.55;cursor:default}
+.primary{color:white;background:#1748ca;border-color:#1748ca}
+.poster{background:#1748ca;color:white;position:relative;overflow:hidden;border-radius:15px;display:flex;align-items:center;min-height:236px;padding:32px 5%}
+.poster svg{position:absolute;right:0;top:0;height:100%}
+#headline{position:relative}
+h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.04em;line-height:1.2;margin:12px 0}
+h2{font-size:23px;letter-spacing:-.035em;margin:0}
+nav{gap:25px;border-bottom:1px solid #ced6e4;margin:12px 0 24px}
+nav button,nav button:hover{border:0;border-radius:0;background:transparent;padding:14px 0;font-size:17px}
+nav button[aria-current]{color:#1645bc;box-shadow:inset 0 -3px}
+p,small,footer{color:#526380}
+#notice:empty{display:none}
+#notice{color:#19459c}
+#notice.error{color:#ae2a16}
+#panel{min-height:210px}
+#panel>.line,form,.actions{margin:16px 0}
+.row,.game{background:white;border-bottom:1px solid #dce3ee;padding:14px}
+.game{display:grid;grid-template-columns:30px 1fr 90px 1fr;align-items:center;gap:14px;overflow-wrap:anywhere}
+.game span:nth-child(2){text-align:right}
+.game strong{text-align:center;font-size:19px}
+.choices{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.choices button{min-width:64px}
+label{display:grid;gap:5px;font-size:14px}
+form{align-items:end}
+.check{display:flex;align-items:center;gap:10px;font-size:16px;cursor:pointer}
+.check input{min-height:22px;width:22px}
+table{width:100%;border-collapse:collapse;text-align:center;background:white}
+th,td{border-bottom:1px solid #dce3ee;padding:12px 5px;overflow-wrap:anywhere}
+th{background:#e9eff9;font-size:14px}
+td:first-child{color:#1748ca;font-weight:bold}
+footer{margin:36px 0;border-top:1px solid #dce3ee;padding:18px 0;font-size:14px}
+@media(max-width:760px){
+.poster svg{height:auto;width:50%;top:auto;bottom:0;right:-6%}
+.poster{min-height:184px;padding:22px 5%}
+header .line{min-height:68px}
+header a{font-size:19px}
+nav{gap:17px}
+nav button{font-size:15px}
+.game{grid-template-columns:20px 1fr 68px 1fr;gap:7px;padding:12px 5px}
+.game button{padding:8px}
+#headline{font-size:14px}
+#panel>.line{gap:8px}
+form label:not(.check),form input:not([type=checkbox]){width:100%}
+}
+@media(max-width:480px){.poster svg{width:51%;bottom:12%}#headline{max-width:65%}h1{font-size:29px}nav{gap:14px}header button{font-size:13px;padding:7px}}

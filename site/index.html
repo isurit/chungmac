@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>청맥 탁구회 · 정기전</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap line"><a href="./"><svg viewBox="0 0 42 36" width="40" aria-hidden="true"><path fill="#1748ca" d="M0 32 15 4h10L10 32zm14 0L29 4h10L24 32z"/><circle cx="35" cy="27" r="5" fill="#ed512a"/></svg>청맥 탁구회</a><button id="auth" hidden>운영진 로그인</button></div></header>
+<main class="wrap">
+<section class="poster">
+<svg viewBox="0 0 380 240" aria-hidden="true">
+<g transform="rotate(34 210 125)"><path d="M193 140h34l6 115h-46z" fill="#f5ce8b"/><path d="M202 150h16v110h-16z" fill="#152458"/><rect x="119" y="-4" width="182" height="186" rx="86" fill="#112759"/><rect x="119" y="-12" width="182" height="186" rx="86" fill="#ffe7bc"/><rect x="119" y="-18" width="182" height="186" rx="86" fill="#fa5637"/><path d="M149 148q61 45 122 0" fill="#152458"/></g>
+<path d="M-5 220Q14 68 113 61" fill="none" stroke="#b4d8ff" stroke-width="2" stroke-dasharray="7 8"/>
+<circle cx="111" cy="61" r="24" fill="#c1dafd"/><circle cx="108" cy="56" r="22" fill="white"/>
+</svg>
+<div id="headline">정기전 일정을 불러오는 중입니다.</div>
+</section>
+<nav id="nav" aria-label="청맥 메뉴"></nav>
+<p id="notice" role="status"></p>
+<section id="panel"></section>
+<footer>청맥 탁구회 &nbsp; / &nbsp; 매월 네 번째 토요일</footer>
+</main>
+</body></html>
