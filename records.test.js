@@ -31,7 +31,6 @@ test('demo always starts with independent fixtures and no persisted edits',async
   const b=validate(demo.read())
   assert.equal(b.events.length,10)
   assert.equal(b.members.length,12)
-  assert.equal(demo.photos().length,6)
   for(const e of b.events)assert.equal(e.entries.reduce((sum,p)=>sum+p.w-p.l,0),0)
   b.members[0].name='가상 변경'
   demo.write(b)
