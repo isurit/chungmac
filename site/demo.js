@@ -30,12 +30,15 @@ export function demoStore(today){
   for(let i=0;i<10;i++){
     const day=new Date(last.getTime()-i*7*86400000).toISOString().slice(0,10)
     const entries=book.members.filter((m,j)=>m.active&&(!j||(j+i)%4!==0)).map(m=>({id:m.id,w:0,l:0}))
+    const matches=[]
     for(let j=0;j<entries.length;j++)for(let k=j+1;k<entries.length;k++){
       const first=(j*7+k*3+i*5)%11<5
-      entries[first?j:k].w++
-      entries[first?k:j].l++
+      const winner=entries[first?j:k],loser=entries[first?k:j]
+      winner.w++
+      loser.l++
+      matches.push({winner:winner.id,loser:loser.id,loserSets:(i+j+k)%2})
     }
-    book.events.push({day,attendance:10,win:1,entries})
+    book.events.push({day,attendance:10,win:1,entries,matches})
   }
   let gallery=['정기전 준비','복식 연습','마지막 세트','주말 훈련','친선 경기','자유 연습'].map((title,i)=>samplePicture(i,book.events[Math.floor(i/3)].day,title))
   return {

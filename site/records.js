@@ -22,6 +22,14 @@ export function validate(book){
       check(ids.has(row.id)&&!seen.has(row.id)&&int(row.w)&&int(row.l))
       seen.add(row.id)
     }
+    if(e.matches!==undefined){
+      check(Array.isArray(e.matches))
+      const remaining=new Map(e.entries.map(r=>[r.id,{...r}]))
+      for(const {winner,loser,loserSets} of e.matches){
+        check(winner!==loser&&seen.has(winner)&&seen.has(loser)&&int(loserSets,0,1))
+        check(--remaining.get(winner).w>=0&&--remaining.get(loser).l>=0)
+      }
+    }
   }
   return book
 }
@@ -40,4 +48,28 @@ export function summary(book,year,half,min=book.rules.min){
     return all.filter(r=>r[key]===max)
   }
   return {events,rows,attendance:leaders('count',rows),best:leaders('rate',rows.filter(r=>r.w+r.l>=min))}
+}
+
+// Weekly totals cannot identify an opponent. Only explicit matches count.
+export function headToHead(events,player,opponent){
+  const games=[]
+  for(const event of events){
+    for(const {winner,loser,loserSets} of event.matches||[]){
+      const won=winner===player&&loser===opponent
+      if(!won&&!(winner===opponent&&loser===player))continue
+      games.push({day:event.day,won,for:won?2:loserSets,against:won?loserSets:2})
+    }
+  }
+  games.sort((a,b)=>b.day.localeCompare(a.day))
+  const wins=games.filter(g=>g.won).length
+  return {games,wins,losses:games.length-wins,rate:games.length?wins/games.length:null}
+}
+
+export function retainedMatches(previous,entries){
+  const now=new Map(entries.map(r=>[r.id,r]))
+  const unchanged=new Set(previous.entries.filter(r=>{
+    const current=now.get(r.id)
+    return current&&r.w===current.w&&r.l===current.l
+  }).map(r=>r.id))
+  return previous.matches.filter(m=>unchanged.has(m.winner)&&unchanged.has(m.loser))
 }

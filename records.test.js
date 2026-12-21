@@ -37,3 +37,32 @@ test('demo always starts with independent fixtures and no persisted edits',async
   demo.write(b)
   assert.notEqual(demoStore('2026-12-21').read().members[0].name,'가상 변경')
 })
+
+test('head-to-head results reverse by player and never infer matches from weekly totals',async()=>{
+  const {headToHead,retainedMatches}=await import('./site/records.js')
+  const {demoStore}=await import('./site/demo.js')
+  const b=validate(demoStore('2026-12-21').read())
+  for(const player of b.members){
+    let wins=0,losses=0
+    for(const opponent of b.members.filter(m=>m.id!==player.id)){
+      const a=headToHead(b.events,player.id,opponent.id)
+      const reverse=headToHead(b.events,opponent.id,player.id)
+      assert.equal(a.wins,reverse.losses)
+      assert.equal(a.losses,reverse.wins)
+      assert.deepEqual(a.games.map(g=>g.for),reverse.games.map(g=>g.against))
+      assert.equal(a.rate,a.games.length?a.wins/a.games.length:null)
+      assert.deepEqual(a.games.map(g=>g.day),a.games.map(g=>g.day).sort().reverse())
+      wins+=a.wins;losses+=a.losses
+    }
+    const rows=b.events.flatMap(e=>e.entries.filter(r=>r.id===player.id))
+    assert.equal(wins,rows.reduce((sum,r)=>sum+r.w,0))
+    assert.equal(losses,rows.reduce((sum,r)=>sum+r.l,0))
+  }
+  const e=b.events[0],{winner,loser}=e.matches[0]
+  assert.equal(headToHead([{entries:e.entries}],winner,loser).games.length,0)
+  assert.deepEqual(retainedMatches(e,e.entries),e.matches)
+  const changed=e.entries.map(r=>r.id===winner?{...r,w:r.w+1}:r)
+  assert.deepEqual(retainedMatches(e,changed),e.matches.filter(m=>m.winner!==winner&&m.loser!==winner))
+  e.matches[0].loser=winner
+  assert.throws(()=>validate(b))
+})

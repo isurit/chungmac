@@ -1,5 +1,5 @@
 import {demoStore,demoPin,samplePicture} from './demo.js'
-import {points,summary,validDay,validate} from './records.js'
+import {headToHead,retainedMatches,points,summary,validDay,validate} from './records.js'
 import {imageBlob,openStore} from './storage.js'
 
 export async function startClub({$,esc,notice,today,schedule,icons,table}){
@@ -31,6 +31,27 @@ export async function startClub({$,esc,notice,today,schedule,icons,table}){
     <form id="rules">${number('attendance','출석 1회당 점수',book.rules.attendance)}${number('win','1승당 점수',book.rules.win)}${number('min','최고 승률 최소 경기 수',book.rules.min,1)}
     ${primary('기준 저장')}</form><p>배점은 새 모임부터 적용합니다. 최소 경기 수는 모든 기간의 통계에 적용합니다.</p></details>`+(demo?'':`<details><summary>기록 백업 및 복원</summary><p>회원과 주간 기록, 배점을 포함합니다. 사진은 별도로 보관하세요. 브라우저 데이터를 지우면 이 기기의 기록이 사라집니다.</p>
     ${button('백업 내려받기','backup')}<form id="restore"><label>백업 선택<input type="file" name="file" accept="application/json,.json" required></label>${primary('복원')}</form></details>`)
+  function comparison(m){
+    const pairs=sorted().filter(p=>p.id!==m.id).map(p=>({p,...headToHead(book.events,m.id,p.id)}))
+      .filter(r=>admin||r.p.active||r.games.length)
+      .sort((a,b)=>b.games.length-a.games.length)
+    const pair=pairs.find(r=>r.p.id===opponent)||pairs[0]
+    if(!pair)return empty('비교할 회원이 없습니다.','')
+    const {p,games,wins,losses,rate}=pair
+    const menu=options(pairs.map(r=>[r.p.id,esc(r.p.name)+' · '+r.games.length+'경기']),p.id)
+    const title=`<div class="line"><h2>상대 전적</h2><select id="opponent" aria-label="상대 선택">${menu}</select></div>`
+    if(!games.length)return title+empty('맞대결 기록이 없습니다.','상대가 기록된 경기만 집계합니다.')
+    const totals=`<div class="versus">
+      <div><b>${esc(m.name)}</b><strong>${wins}승</strong></div>
+      <span>${games.length}경기</span>
+      <div><b>${esc(p.name)}</b><strong>${losses}승</strong></div>
+      <progress aria-label="${esc(m.name)} 승률" max="${games.length}" value="${wins}"></progress>
+      <small>${esc(m.name)} 기준 · ${wins}승 ${losses}패 · 승률 ${pct(rate)}</small>
+    </div>`
+    return title+totals+table(['경기일','세트 스코어','결과'],games.map(g=>[
+      fmt(g.day),g.for+' : '+g.against,`<b class="${g.won?'won':'lost'}">${g.won?'승':'패'}</b>`]))+
+      '<p>두 선수의 대진이 기록된 경기만 집계합니다.</p>'
+  }
   function historyFor(m){
     const records=book.events.filter(e=>e.entries.some(r=>r.id===m.id)).sort((a,b)=>b.day.localeCompare(a.day))
     if(!records.length)return '<p>저장한 출석 기록이 없습니다.</p>'
@@ -58,7 +79,7 @@ export async function startClub({$,esc,notice,today,schedule,icons,table}){
   function people(){
     const query=$('query').value.trim().toLowerCase()
     const list=sorted().filter(m=>(admin||m.active)&&(filter==='전체'||m.active===(filter==='활동'))&&m.name.toLowerCase().includes(query))
-    $('people').innerHTML=list.map(m=>`<div class="line row"><span><b>${esc(m.name)}</b> <small>${m.division}부 ${m.active?'':' · 휴면'}</small></span>${admin?button('수정','edit',m.id):button('전적','profile',m.id)}</div>`).join('')||
+    $('people').innerHTML=list.map(m=>`<div class="line row"><span><b>${esc(m.name)}</b> <small>${m.division}부 ${m.active?'':' · 휴면'}</small></span>${button('전적','profile',m.id)}${admin?button('수정','edit',m.id):''}</div>`).join('')||
       (book.members.length?empty('조건에 맞는 회원이 없습니다.','이름이나 회원 상태를 확인하세요.'):empty('첫 회원을 등록해 주세요.','등록한 회원은 주간 출석부에 자동으로 표시됩니다.'))
   }
   function weekly(){
@@ -128,7 +149,7 @@ export async function startClub({$,esc,notice,today,schedule,icons,table}){
       <p>이 브라우저에만 축소본을 저장합니다. 원본은 따로 보관하세요.</p>`)+
       [...new Set(photos.map(p=>p.day))].sort().reverse().map(d=>`<h2>${fmt(d)}</h2><div class="gallery">${photos.filter(p=>p.day===d).map(p=>button(img(p),'view',p.id)).join('')}</div>`).join('')
   }
-  let profile=''
+  let profile='',opponent=''
   function home(){
     if(!demo)return schedule()
     const latest=[...book.events].sort((a,b)=>b.day.localeCompare(a.day))[0]
@@ -163,7 +184,7 @@ export async function startClub({$,esc,notice,today,schedule,icons,table}){
     nav.children[tabs.indexOf(tab)].setAttribute('aria-current','page')
     const member=book.members.find(m=>m.id===profile)
     panel.innerHTML=login?loginView():member?
-      heading(esc(member.name),button('회원 목록','profile'))+historyFor(member):
+      heading(esc(member.name),button('회원 목록','profile'))+`<section id="comparison">${comparison(member)}</section>`+historyFor(member):
       ({일정:home,회원:members,주간:weekly,통계:stats,앨범:album})[tab]()
     if($('people'))people()
     if($('weekly'))totals()
@@ -198,7 +219,7 @@ export async function startClub({$,esc,notice,today,schedule,icons,table}){
     if(demo&&['restore','upload','backup'].includes(action))return
     if(!admin&&!['profile','tab','visit','view','exitLogin'].includes(action))return
     if(action==='exitLogin'){login=false;reset();return}
-    if(action==='profile'){profile=id;reset();return}
+    if(action==='profile'){profile=id;opponent='';reset();return}
     if(action==='sample'){
       await storage.album([samplePicture(photos.length,today,'새 모임 사진')])
       photos=await storage.photos();reset();return
@@ -221,7 +242,10 @@ export async function startClub({$,esc,notice,today,schedule,icons,table}){
         if(confirm(m.name+' 회원의 출석과 성적도 모두 삭제됩니다. 혼자 출석한 모임도 삭제됩니다. 기록을 보존하려면 취소하고 활동 중을 해제하세요. 삭제할까요?')){
           await save(data=>{
             data.members=data.members.filter(p=>p.id!==id)
-            for(const e of data.events)e.entries=e.entries.filter(r=>r.id!==id)
+            for(const e of data.events){
+              e.entries=e.entries.filter(r=>r.id!==id)
+              if(e.matches)e.matches=retainedMatches(e,e.entries)
+            }
             data.events=data.events.filter(e=>e.entries.length)
           })
         }
@@ -251,6 +275,12 @@ export async function startClub({$,esc,notice,today,schedule,icons,table}){
   })
   panel.addEventListener('change',e=>{
     const {id,value}=e.target
+    if(id==='opponent'){
+      opponent=value
+      $('comparison').innerHTML=comparison(book.members.find(m=>m.id===profile))
+      $('opponent').focus({preventScroll:true})
+      return
+    }
     if(id==='status'){filter=value;people();return}
     if(id==='day'||id==='history'){
       if(!validDay(value)||!warn()){
@@ -292,9 +322,12 @@ export async function startClub({$,esc,notice,today,schedule,icons,table}){
         const entries=totals()
         if(!entries.length)return notice('참석한 회원을 한 명 이상 선택하세요.',true)
         const {attendance,win}=rules()
+        const previous=event()
+        const matches=previous?.matches?retainedMatches(previous,entries):[]
+        if(previous?.matches&&matches.length<previous.matches.length&&!confirm('승패나 출석을 변경한 회원의 이날 상대 전적이 집계에서 빠집니다. 저장할까요?'))return
         await save(data=>{
           data.events=data.events.filter(e=>e.day!==selected)
-          data.events.push({day:selected,attendance,win,entries})
+          data.events.push({day:selected,attendance,win,entries,matches})
         })
       }else if(form.id==='rules'){
         await save(data=>{data.rules={attendance:+v.attendance,win:+v.win,min:+v.min}})
