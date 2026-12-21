@@ -21,9 +21,10 @@ input::placeholder{color:var(--placeholder);opacity:1}
 *{box-sizing:border-box}
 body{margin:0;color:var(--text);background:var(--bg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
 .wrap{width:min(940px,92%);margin:auto}
-.line,form,.actions,nav,header a{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.line,form,.actions,nav,header .home{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .line{justify-content:space-between}
-header a{font-size:22px;font-weight:850;text-decoration:none;color:inherit;letter-spacing:-.04em;min-height:44px;min-width:44px}
+header .home{gap:7px;padding:0;border:0;background:transparent;font-size:22px;font-weight:850;letter-spacing:-.04em}
+header .home svg,header .home:hover{color:var(--accent)}
 header .line{min-height:80px}
 button,input,select{font:inherit;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;color:inherit;background:var(--bg);max-width:100%}
 button,select{cursor:pointer}
