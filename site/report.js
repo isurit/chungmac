@@ -23,10 +23,11 @@ export function latestReport(book,today){
   const cumulative=place([...totals.values()].sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'ko')),(a,b)=>a.total===b.total)
   const players=latest.entries.map(r=>({...totals.get(r.id),w:r.w,l:r.l}))
   const ids=new Map(players.map((r,i)=>[r.id,i]))
+  const target=latest.target??2
   const scores={}
   for(const m of latest.matches||[]){
     const a=ids.get(m.winner),b=ids.get(m.loser)
-    scores[[Math.min(a,b),Math.max(a,b)].join('-')]=a<b?[2,m.loserSets]:[m.loserSets,2]
+    scores[[Math.min(a,b),Math.max(a,b)].join('-')]=a<b?[target,m.loserSets]:[m.loserSets,target]
   }
   const n=players.length
   const complete=n>1&&Object.keys(scores).length===n*(n-1)/2&&players.every(p=>p.w+p.l===n-1)
@@ -37,7 +38,7 @@ export function latestReport(book,today){
   if(complete){
     const challengers=latest.matches.filter(m=>m.loser===rows[0].id).map(m=>totals.get(m.winner).name)
     if(challengers.length)awards.push({title:'1위를 이겨라',names:challengers,note:rows[0].name+' 상대 승리'})
-    for(const [sets,title,note] of [[0,'완승왕','2:0'],[1,'접전왕','2:1']]){
+    for(const [sets,title,note] of [[0,'완승왕',target+':0'],[target-1,'접전왕',target+':'+(target-1)]]){
       const wins=new Map()
       for(const match of latest.matches)if(match.loserSets===sets)wins.set(match.winner,(wins.get(match.winner)||0)+1)
       const max=Math.max(0,...wins.values())

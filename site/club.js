@@ -1,3 +1,4 @@
+import {announcement,draftFrom,fixtures,settle,withResult} from './rounds.js'
 import {latestReport} from './report.js'
 import {demoStore,demoPin} from './demo.js'
 import {duesList,duesFor,toggleDues,headToHead,retainedMatches,points,summary,validDay,validate} from './records.js'
@@ -10,8 +11,9 @@ export async function startClub({$,esc,notice,today,icons,table}){
   let admin=!demo,login=false
   const auth=$('auth')
   const routes={home:'홈',schedule:'일정',members:'회원',records:'전적',stats:'통계'}
+  routes.rounds='회차'
   const initial=location.hash.slice(1)
-  let book=await storage.read(),tab=Object.hasOwn(routes,initial)?routes[initial]:'홈',edit='',selected=today,year=today.slice(0,4),half=0,sort='points'
+  let book=await storage.read(),tab=(admin||initial!=='rounds')&&Object.hasOwn(routes,initial)?routes[initial]:'홈',edit='',selected=today,year=today.slice(0,4),half=0,sort='points'
   if(demo){
     selected=book.events[0].day
     year=selected.slice(0,4)
@@ -24,8 +26,6 @@ export async function startClub({$,esc,notice,today,icons,table}){
   const fmt=day=>day.replaceAll('-','.')
   const pct=n=>n===null?'–':+(n*100).toFixed(1)+'%'
   const sorted=()=>[...book.members].sort((a,b)=>a.name.localeCompare(b.name,'ko'))
-  const event=()=>book.events.find(e=>e.day===selected)
-  const rules=()=>event()||book.rules
   const heading=(title,action='')=>`<div class="line"><h1>${title}</h1>${action}</div>`
   const empty=(title,body)=>`<div class="blank"><strong>${title}</strong><p>${body}</p></div>`
   const tools=()=>`<details><summary>배점과 통계 기준</summary>
@@ -128,32 +128,134 @@ export async function startClub({$,esc,notice,today,icons,table}){
     $('people').innerHTML=list.map(m=>`<div class="line row"><span><b>${esc(m.name)}</b> <small>${m.division}부 ${m.active?'':' · 휴면'}</small></span>${button('상세','profile',m.id)}${admin?button('수정','edit',m.id):''}</div>`).join('')||
       (book.members.length?empty('조건에 맞는 회원이 없습니다.','이름이나 회원 상태를 확인하세요.'):empty('첫 회원을 등록해 주세요.','등록한 회원은 모임 출석부에 자동으로 표시됩니다.'))
   }
-  function scoreForm(){
-    const entries=new Map((event()?.entries||[]).map(row=>[row.id,row]))
-    const members=sorted().filter(m=>m.active||entries.has(m.id))
-    const days=book.events.map(e=>e.day).sort().reverse()
-    const top=heading('출석·승패 입력',button('닫기','cancel'))+`<div class="filters"><label>모임 날짜<input id="day" type="date" required value="${selected}"></label>
-      <label>저장한 모임<select id="history">${options([['','날짜 선택'],...days.map(d=>[d,fmt(d)])],selected)}</select></label></div>`
-    if(!members.length)return top+empty('활동 회원이 없습니다.','회원 메뉴에서 활동 회원을 등록하세요.')+button('회원 관리','tab','회원')
-    return top+`<p>출석 ${rules().attendance}점 · 1승 ${rules().win}점</p><form id="weekly">
-      <div class="sheet"><div class="scoreline legend"><span>참석 회원</span><span>승</span><span>패</span><span>점수</span></div>
-      ${members.map(m=>{
-        const rec=entries.get(m.id)
-        return `<div class="scoreline" data-member="${m.id}"><label class="check"><input type="checkbox" ${rec?'checked':''}><span>${esc(m.name)}</span></label>${['w','l'].map((key,i)=>`<input type="number" name="${key}" aria-label="${esc(m.name)} ${i?'패':'승'}" min="0" max="9999" required inputmode="numeric" value="${rec?.[key]??0}" ${rec?'':'disabled'}>`).join('')}<output>–</output></div>`
-      }).join('')}</div><div class="line savebar"><b id="total"></b>${primary('기록 저장')}</div></form>
-      ${event()?button('이 모임 삭제','removeDay','','danger'):''}`
+  // A draft lives in this demo session. Only published events feed the member views.
+  const drafts=new Map()
+  const published=day=>book.events.find(e=>e.day===day)
+  const gameLabel=n=>(2*n-1)+'판 '+n+'선승'
+  const gameCount=n=>n*(n-1)/2
+  function roundList(){
+    const active=[...drafts.values()].sort((a,b)=>b.day.localeCompare(a.day))
+    const history=[...book.events].sort((a,b)=>b.day.localeCompare(a.day))
+    const row=(day,note,action,label)=>`<div class="line row"><span><b>${fmt(day)}</b><small>${note}</small></span>${button(label,action,day)}</div>`
+    return heading('회차 관리',button('＋ 회차 생성','roundNew','','primary'))+
+      '<h2>진행 중</h2>'+(active.length?active.map(d=>{
+        const count=fixtures(d).filter(g=>g.score).length
+        return row(d.day,(published(d.day)?'수정 중 · ':'')+d.ids.length+'명 · '+count+'/'+gameCount(d.ids.length)+'경기','visit','이어하기')
+      }).join(''):'<p>진행 중인 회차가 없습니다.</p>')+
+      '<h2>게시한 회차</h2>'+history.map(e=>row(e.day,e.entries.length+'명 · '+gameLabel(e.target??2),'roundPublished','결과 보기')).join('')
   }
-  function totals(){
-    const result=[]
-    for(const line of panel.querySelectorAll('[data-member]')){
-      const [check,w,l]=line.querySelectorAll('input')
-      w.disabled=l.disabled=!check.checked
-      const row={id:line.dataset.member,w:+w.value,l:+l.value}
-      line.querySelector('output').value=check.checked?points(rules(),row):'–'
-      if(check.checked)result.push(row)
+  function roundView(){
+    if(planning==='new')return heading('회차 생성',button('취소','cancel'))+`<form id="newRound">
+      <label>회차 날짜<input type="date" name="day" required value="${selected}"></label>
+      <label>경기 방식<select name="target">${options([2,3].map(n=>[n,gameLabel(n)]),2)}</select></label>
+      <p>참석자끼리 한 번씩 경기합니다.<br>출석 ${book.rules.attendance}점 · 1승당 ${book.rules.win}점</p>
+      ${primary('참석자 지정')}</form>`
+    const d=drafts.get(selected),old=published(selected)
+    if(!planning||(!d&&!old))return roundList()
+    if(planning==='published')return old?resultView(book,old,true):roundList()
+    if(!d)return roundList()
+    const members=sorted().filter(m=>m.active||d.ids.includes(m.id))
+    const names=new Map(members.map(m=>[m.id,esc(m.name)]))
+    const n=d.ids.length
+    const top=title=>heading(title,button('회차 목록','roundList'))+`<p>${fmt(selected)} · ${gameLabel(d.target)}</p>`
+    if(planning==='roster'||n<2){
+      return top('참석자 지정')+`<div class="line"><b id="rosterCount">${n}명 · ${gameCount(n)}경기</b>${button(n===members.length?'전체 해제':'전체 선택','roundAll')}</div>
+        <div class="roster">${members.map(m=>`<label class="check"><input type="checkbox" value="${m.id}" ${d.ids.includes(m.id)?'checked':''}><span>${esc(m.name)} <small>${m.division}부</small></span></label>`).join('')}</div>
+        <div class="actions">${button('대진표 생성','roundGames','','primary')}${button('초안 삭제','roundDiscard','','danger')}</div>`
     }
-    $('total').textContent=result.length+'명 출석'
-    return result
+    const list=fixtures(d),count=list.filter(g=>g.score).length
+    if(planning==='preview'&&count===list.length){
+      const e=settle(d)
+      return resultView(withResult(book,e),e,false)
+    }
+    const choices=Array.from({length:d.target},(_,i)=>[d.target,i])
+    choices.push(...choices.map(([x,y])=>[y,x]).reverse())
+    return top('결과 입력')+`<div class="line">${button('참석자 변경','roundRoster')}<b id="progress">${count} / ${list.length}경기</b></div>
+      <progress id="completion" value="${count}" max="${list.length}"></progress>
+      <label class="check"><input type="checkbox" id="pendingOnly">미입력 경기만 보기</label>
+      <div class="matches">${list.map(({left,right,score},i)=>`<div class="match"><span>${names.get(left)}</span>
+        <select data-game="${i}" aria-label="${names.get(left)} 대 ${names.get(right)}">${options([['','점수'],...choices.map(pair=>[pair.join('-'),pair.join(' : ')])],score?.join('-')||'')}</select>
+        <span>${names.get(right)}</span></div>`).join('')}</div>
+      <div class="savebar line"><b id="remaining"></b>${button('정산하기','roundPreview','','primary')}</div>`
+  }
+  function resultView(data,e,done){
+    const report=latestReport(data,e.day)
+    const {rows,awards,issued}=report
+    const scores=table(['순위','회원','승','패','득실','획득 P'],rows.map(r=>[r.rank??'–',esc(r.name),r.w,r.l,r.d??'–',r.gain]))
+    const pending=e.day>today
+    return heading(done?'게시한 결과':'정산 확인',button('회차 목록','roundList'))+
+      `<p>${fmt(e.day)} · ${rows.length}명 · ${e.matches?.length||0}경기</p>
+      <div class="personal"><div>출석<b>${e.attendance}P</b></div><div>1승당<b>${e.win}P</b></div><div>총 포인트<b>${issued}P</b></div></div>
+      <h2>순위표</h2>${scores}<h2>이벤트 어워드</h2>
+      ${awards.map(a=>`<p><b>${a.title}</b> · ${a.names.map(esc).join(', ')}<br><small>${esc(a.note)}</small></p>`).join('')||'<p>해당하는 기록이 없습니다.</p>'}`+
+      (done?`<h2>밴드 공지</h2><textarea readonly id="band" aria-label="밴드 공지">${esc(announcement(report))}</textarea>
+        <div class="actions">${button('밴드 공지 복사','roundCopy','','primary')}${button('홈 보기','tab','홈')}</div><p id="copyResult" role="status"></p>
+        <div class="actions">${button('결과 수정','roundEdit')}${button('회차 삭제','removeDay','','danger')}</div>`:
+        `<p>${pending?'회차 당일부터 게시할 수 있습니다.':'게시하면 전적과 통계에 반영되고 홈에는 가장 최근 회차가 표시됩니다.'}</p>
+        <div class="actions">${button('결과 수정','roundGames')}${pending?'':button('결과 게시','roundPublish','','primary')}</div>`)
+  }
+  function goRound(stage='',day=today,replace=false){
+    tab='회차';planning=stage;selected=day;profile=edit='';duesOpen=false;dirty=false
+    reset(replace)
+  }
+  function updateRoster(){
+    const draft=drafts.get(selected)
+    const ids=[...panel.querySelectorAll('.roster input:checked')].map(el=>el.value)
+    draft.ids=[...draft.ids.filter(id=>ids.includes(id)),...ids.filter(id=>!draft.ids.includes(id))]
+    panel.querySelector('[data-do=roundAll]').textContent=ids.length===panel.querySelectorAll('.roster input').length?'전체 해제':'전체 선택'
+    $('rosterCount').textContent=ids.length+'명 · '+gameCount(ids.length)+'경기'
+  }
+  function updateGames(){
+    const d=drafts.get(selected),list=fixtures(d)
+    const count=list.filter(g=>g.score).length
+    $('progress').textContent=count+' / '+list.length+'경기'
+    $('completion').value=count
+    $('remaining').textContent=count===list.length?'입력 완료':(list.length-count)+'경기 남음'
+    panel.querySelector('[data-do=roundPreview]').disabled=count!==list.length
+  }
+  async function manageRound(action,id){
+    if(!warn())return
+    const d=drafts.get(selected)
+    if(action==='roundList')return goRound()
+    if(action==='roundNew')return goRound('new',drafts.has(today)||published(today)?'':today)
+    if(action==='roundPublished')return goRound('published',id)
+    if(action==='visit'){
+      const draft=drafts.get(id)
+      return goRound(draft?(draft.ids.length>=2?'games':'roster'):published(id)?'published':'new',id)
+    }
+    if(action==='roundCopy'){
+      try{await navigator.clipboard.writeText($('band').value);$('copyResult').textContent='복사했습니다. 밴드에 붙여넣어 주세요.'}
+      catch{$('band').select();$('copyResult').textContent='선택한 공지를 직접 복사해 주세요.'}
+      return
+    }
+    if(action==='roundEdit'){
+      if(!d)drafts.set(selected,draftFrom(published(selected)))
+      return goRound('games',selected)
+    }
+    if(!d)return goRound()
+    if(action==='roundDiscard'&&confirm('이 회차의 초안을 삭제할까요?')){
+      drafts.delete(selected);goRound('',today,true)
+    }
+    if(action==='roundAll'){
+      const boxes=[...panel.querySelectorAll('.roster input')]
+      const all=boxes.every(el=>el.checked)
+      boxes.forEach(el=>el.checked=!all)
+      updateRoster()
+    }
+    if(action==='roundRoster')goRound('roster',selected)
+    if(action==='roundGames'){
+      if(d.ids.length<2)return notice('참석자를 두 명 이상 선택하세요.',true)
+      goRound('games',selected)
+    }
+    if(action==='roundPreview')goRound('preview',selected)
+    if(action==='roundPublish'&&selected<=today){
+      if(published(selected)&&!confirm('기존 결과를 수정하고 포인트와 전적을 다시 계산할까요?'))return
+      const result=settle(d)
+      book=await storage.write(withResult(book,result),book.rev)
+      drafts.delete(selected)
+      goRound('published',result.day,true)
+      notice('결과를 게시했습니다.')
+    }
   }
   function stats(){
     const years=[...new Set([today.slice(0,4),...book.events.map(e=>e.day.slice(0,4))])].sort().reverse()
@@ -161,7 +263,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
     const {rows,events,attendance,best}=summary(book,year,half)
     const top=heading('기간별 통계')+`<div class="filters"><select id="year" aria-label="연도">${options(years.map(y=>[y,y+'년']),year)}</select>
       <select id="half" aria-label="기간">${options([[0,'연간'],[1,'상반기'],[2,'하반기']],half)}</select></div>`
-    if(!rows.length)return top+empty('이 기간에 기록한 모임이 없습니다.',admin?'일정 탭에서 출석과 승패를 저장하세요.':'다른 기간을 선택해 주세요.')
+    if(!rows.length)return top+empty('이 기간에 기록한 모임이 없습니다.',admin?'회차 관리에서 결과를 게시하세요.':'다른 기간을 선택해 주세요.')
     const names=list=>list.map(m=>esc(m.name)).join(', ')
     rows.sort((a,b)=>(b[sort]??-1)-(a[sort]??-1)||b.count-a.count||b.w-a.w)
     return top+`<div class="leaders"><div>참석왕 <strong>${names(attendance)}</strong>${attendance[0].count}회</div>
@@ -201,13 +303,12 @@ export async function startClub({$,esc,notice,today,icons,table}){
     const plans=(book.plans||[]).filter(p=>p.day>=today&&!book.events.some(e=>e.day===p.day))
       .sort((a,b)=>a.day.localeCompare(b.day))
     const title=heading('모임 일정',admin?button('＋ 일정 추가','plan','new','primary'):'')
-    const tools=admin?button('출석·성적 입력','visit',selected):''
-    if(!plans.length)return title+tools+'<p>예정된 모임이 없습니다.</p>'
-    return title+tools+plans.map(p=>{
+    if(!plans.length)return title+'<p>예정된 모임이 없습니다.</p>'
+    return title+plans.map(p=>{
       const weekday='일월화수목금토'[new Date(p.day).getUTCDay()]
       return `<div class="row line plan"><span><b>${esc(p.title||'청맥 모임')}</b>
         <small>${fmt(p.day)} (${weekday}) ${p.time}</small></span>
-        ${admin?button('수정','plan',p.day)+button('출석부','visit',p.day):''}</div>`
+        ${admin?button('수정','plan',p.day)+button(drafts.has(p.day)?'이어하기':'회차 생성','visit',p.day):''}</div>`
     }).join('')
   }
   function planForm(){
@@ -263,6 +364,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
       auth.setAttribute('aria-pressed',String(admin))
       auth.title=admin?'관리자 모드 종료':'관리자 모드'
     }
+    $('roundShortcut').hidden=!admin
     $('duesShortcut').hidden=!admin||duesOpen
     const tabs=['홈','일정','회원','전적','통계']
     nav.innerHTML=tabs.map(t=>button(`<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="${icons[t]}"/></svg>`+t,'tab',t)).join('')
@@ -270,10 +372,10 @@ export async function startClub({$,esc,notice,today,icons,table}){
     const member=book.members.find(m=>m.id===profile&&(admin||m.active))
     panel.innerHTML=login?loginView():member?
       memberDetail(member):
-      ({홈:home,일정:admin&&planning?(planning==='scores'?scoreForm:planForm):upcoming,회원:members,전적:records,통계:stats})[tab]()
+      ({홈:home,회차:admin?roundView:home,일정:admin&&planning?planForm:upcoming,회원:members,전적:records,통계:stats})[tab]()
     if(admin&&$('duesRows'))duesRows()
     if($('people'))people()
-    if($('weekly'))totals()
+    if($('completion'))updateGames()
     dirty=false
   }
   function warn(){return !dirty||confirm('저장하지 않은 변경을 버리고 이동할까요?')}
@@ -293,7 +395,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
   }
   function remember(){frames[cursor]=snapshot()}
   function key(view){
-    return [view.tab,view.profile,view.edit,view.login,view.planning,view.duesOpen].join('|')
+    return [view.tab,view.profile,view.edit,view.login,view.planning,view.duesOpen,view.tab==='회차'?view.selected:''].join('|')
   }
   function reset(replace=false){
     if(!replace&&key(frames[cursor])!==key(snapshot())){
@@ -308,10 +410,10 @@ export async function startClub({$,esc,notice,today,icons,table}){
   }
   function restore(view){
     ;({tab,profile,edit,login,planning,selected,year,half,sort,filter,player,opponent,duesOpen,duesYear}=view)
-    if(!admin){edit='';planning='';duesOpen=false;filter='전체'}
+    if(!admin){edit='';planning='';duesOpen=false;filter='전체';if(tab==='회차')tab='홈'}
     if(admin)login=false
     if(edit&&edit!=='new'&&!book.members.some(m=>m.id===edit))edit=''
-    if(planning&&!['new','scores'].includes(planning)&&!book.plans?.some(p=>p.day===planning))planning=''
+    if(tab==='일정'&&planning&&planning!=='new'&&!book.plans?.some(p=>p.day===planning))planning=''
     if(profile&&!book.members.some(m=>m.id===profile&&(admin||m.active)))profile=''
     notice('')
     render()
@@ -327,13 +429,26 @@ export async function startClub({$,esc,notice,today,icons,table}){
     if(target?.session!==session||!frames[target.cursor]){
       if(!warn()){history.pushState({session,cursor},'',url());return}
       const route=location.hash.slice(1)
-      tab=Object.hasOwn(routes,route)?routes[route]:'홈'
+      tab=(admin||route!=='rounds')&&Object.hasOwn(routes,route)?routes[route]:'홈'
       profile=edit=planning='';login=duesOpen=false
       cursor=0;frames.length=0;reset(true);return
     }
     if(busy||!warn()){
       restoring=true
       history.go(cursor-target.cursor)
+      return
+    }
+    // Published or discarded drafts no longer have editable steps to go back to.
+    const direction=Math.sign(target.cursor-cursor)
+    let next=target.cursor
+    while(direction&&frames[next+direction]){
+      const frame=frames[next]
+      if(frame.tab!=='회차'||!['games','roster','preview'].includes(frame.planning)||drafts.has(frame.selected))break
+      next+=direction
+    }
+    if(next!==target.cursor){
+      dirty=false
+      history.go(next-target.cursor)
       return
     }
     if(!saved)remember()
@@ -381,6 +496,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
     }
     if(demo&&['restore','upload','backup'].includes(action))return
     if(!admin&&!['profile','tab','compare','exitLogin'].includes(action))return
+    if(admin&&(action.startsWith('round')||action==='visit'))return manageRound(action,id)
     if(action==='cancel'||action==='exitLogin'||(!id&&(action==='profile'||action==='plan'))){
       closeChild();return
     }
@@ -442,10 +558,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
       player=id;opponent=''
       profile='';tab='전적';reset();return
     }
-    if(action==='visit'){
-      if(!warn())return
-      profile='';planning='scores';selected=id;tab='일정';edit='';reset()
-    }else if(action==='tab'){
+    if(action==='tab'){
       if(!warn())return
       if(id===tab&&(profile||edit||planning||duesOpen)&&cursor&&frames[cursor-1].tab===id){
         dirty=false;history.back();return
@@ -456,6 +569,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
       edit=id;reset()
       if(edit)$('person').elements.namedItem('name').focus()
     }else if(action==='delete'){
+      if([...drafts.values()].some(d=>d.ids.includes(id)))return notice('진행 중인 회차에서 참석자를 먼저 제외하세요.',true)
       const m=book.members.find(m=>m.id===id)
       if(book.events.some(e=>e.entries.some(r=>r.id===id))){
         if(confirm(m.name+' 회원의 연회비, 출석, 성적 기록도 모두 삭제됩니다. 혼자 출석한 모임도 삭제됩니다. 기록을 보존하려면 취소하고 활동 중을 해제하세요. 삭제할까요?')){
@@ -470,7 +584,10 @@ export async function startClub({$,esc,notice,today,icons,table}){
         }
       }else if(confirm(m.name+' 회원과 연회비 기록을 삭제할까요?'))await save(data=>{data.members=data.members.filter(p=>p.id!==id)})
     }else if(action==='removeDay'){
-      if(confirm(selected+' 모임의 출석, 성적과 포인트를 모두 삭제할까요?'))await save(data=>{data.events=data.events.filter(e=>e.day!==selected)})
+      if(confirm(selected+' 회차의 초안, 출석, 성적과 포인트를 모두 삭제할까요?')){
+        book=await storage.write({...book,events:book.events.filter(e=>e.day!==selected)},book.rev)
+        drafts.delete(selected);goRound('',today,true)
+      }
     }else if(action==='backup'){
       const link=document.createElement('a')
       link.href=URL.createObjectURL(new Blob([JSON.stringify(book)],{type:'application/json'}))
@@ -487,10 +604,23 @@ export async function startClub({$,esc,notice,today,icons,table}){
     if(admin&&e.target.id==='duesSearch')return duesRows()
     if(e.target.id==='query')return people()
     if(e.target.form&&!login)dirty=true
-    if(e.target.form?.id==='weekly')totals()
+
   })
   panel.addEventListener('change',e=>{
     const {id,value}=e.target
+    if(admin&&id==='pendingOnly'){
+      panel.querySelectorAll('[data-game]').forEach(el=>el.closest('.match').hidden=e.target.checked&&!!el.value)
+      return
+    }
+    if(admin&&tab==='회차'&&e.target.matches('.roster input'))return updateRoster()
+    if(admin&&tab==='회차'&&e.target.matches('[data-game]')){
+      const d=drafts.get(selected),{left,right,key}=fixtures(d)[+e.target.dataset.game]
+      const score=value?value.split('-').map(Number):undefined
+      d.scores[key]=score
+      d.scores[right+'/'+left]=score?.slice().reverse()
+      e.target.closest('.match').hidden=$('pendingOnly').checked&&!!value
+      updateGames();return
+    }
     if(admin&&['duesScope','duesStatus'].includes(id))return duesRows()
     if(id==='player'){player=value;opponent='';render();return}
     if(id==='opponent'){
@@ -500,14 +630,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
       return
     }
     if(id==='status'){filter=value;people();return}
-    if(id==='day'||id==='history'){
-      if(!validDay(value)||!warn()){
-        $('day').value=selected
-        $('history').value=event()?selected:''
-        return
-      }
-      selected=value
-    }else if(id==='year')year=value
+    if(id==='year')year=value
     else if(id==='half')half=+value
     else if(id==='sort')sort=value
     else return
@@ -527,6 +650,12 @@ export async function startClub({$,esc,notice,today,icons,table}){
         return
       }
       if(!admin||demo&&['restore','upload'].includes(form.id))return
+      if(form.id==='newRound'){
+        if(!validDay(v.day)||!['2','3'].includes(v.target))return notice('날짜와 경기 방식을 확인하세요.',true)
+        if(drafts.has(v.day)||published(v.day))return notice('같은 날짜의 회차가 있습니다. 회차 관리에서 기존 회차를 열어 주세요.',true)
+        drafts.set(v.day,{day:v.day,target:+v.target,ids:[],scores:{},attendance:book.rules.attendance,win:book.rules.win})
+        goRound('roster',v.day,true);return
+      }
       if(form.id==='plan'){
         if(!validDay(v.day)||v.day<today)return notice('오늘 이후의 날짜를 선택하세요.',true)
         if(book.events.some(e=>e.day===v.day)||book.plans?.some(p=>p.day===v.day&&p.day!==planning)){
@@ -544,17 +673,6 @@ export async function startClub({$,esc,notice,today,icons,table}){
         await save(data=>{
           if(edit==='new')data.members.push(m)
           else data.members=data.members.map(p=>p.id===edit?{...p,...m}:p)
-        })
-      }else if(form.id==='weekly'){
-        const entries=totals()
-        if(!entries.length)return notice('참석한 회원을 한 명 이상 선택하세요.',true)
-        const {attendance,win}=rules()
-        const previous=event()
-        const matches=previous?.matches?retainedMatches(previous,entries):[]
-        if(previous?.matches&&matches.length<previous.matches.length&&!confirm('승패나 출석을 변경한 회원의 이날 상대 전적이 집계에서 빠집니다. 저장할까요?'))return
-        await save(data=>{
-          data.events=data.events.filter(e=>e.day!==selected)
-          data.events.push({day:selected,attendance,win,entries,matches})
         })
       }else if(form.id==='rules'){
         await save(data=>{data.rules={attendance:+v.attendance,win:+v.win,min:+v.min}})
@@ -574,7 +692,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
     remember()
     const exiting=admin
     duesOpen=false;edit='';planning='';profile='';filter='전체'
-    if(admin)admin=false
+    if(admin){admin=false;if(tab==='회차')tab='홈'}
     else login=!login
     reset(exiting)
     if(login)$('demo-login').elements.namedItem('pin').focus()

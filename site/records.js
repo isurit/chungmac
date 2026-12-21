@@ -31,6 +31,7 @@ export function validate(book){
   }
   for(const e of book.events){
     check(validDay(e.day)&&!days.has(e.day)&&rules(e)&&Array.isArray(e.entries)&&e.entries.length)
+    check([2,3].includes(e.target??2))
     days.add(e.day)
     const seen=new Set()
     for(const row of e.entries){
@@ -41,7 +42,7 @@ export function validate(book){
       check(Array.isArray(e.matches))
       const remaining=new Map(e.entries.map(r=>[r.id,{...r}]))
       for(const {winner,loser,loserSets} of e.matches){
-        check(winner!==loser&&seen.has(winner)&&seen.has(loser)&&int(loserSets,0,1))
+        check(winner!==loser&&seen.has(winner)&&seen.has(loser)&&int(loserSets,0,(e.target??2)-1))
         check(--remaining.get(winner).w>=0&&--remaining.get(loser).l>=0)
       }
     }
@@ -72,7 +73,7 @@ export function headToHead(events,player,opponent){
     for(const {winner,loser,loserSets} of event.matches||[]){
       const won=winner===player&&loser===opponent
       if(!won&&!(winner===opponent&&loser===player))continue
-      games.push({day:event.day,won,for:won?2:loserSets,against:won?loserSets:2})
+      games.push({day:event.day,won,for:won?(event.target??2):loserSets,against:won?loserSets:(event.target??2)})
     }
   }
   games.sort((a,b)=>b.day.localeCompare(a.day))
