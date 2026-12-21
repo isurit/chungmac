@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {parseResults,importDraft} from './site/transfer.js'
+import {parseResults,importDraft,scorePreview} from './site/transfer.js'
 import {settle} from './site/rounds.js'
 
 const rules={attendance:10,win:1}
@@ -45,4 +45,16 @@ test('16 players and double-digit row labels preserve all 120 pairs',()=>{
   const result=parseResults(line,'2026-12-20')
   assert.equal(result.scores.length,120)
   assert.deepEqual(result.scores.at(-1),[15,16,2,0])
+})
+
+test('score preview keeps row order, distinguishes zeros, gaps and changed matches',()=>{
+  const {draft}=importDraft(parse(),ids,null,rules)
+  const view=scorePreview(parseResults('3: - 0 1: 0 - 2: 2 2','2026-12-20'),draft)
+  assert.deepEqual(view.grid,[[null,0,null],[2,null,2],[null,0,null]])
+  assert.deepEqual(view.wins,[0,2,0])
+  assert.deepEqual(view.losses,[1,0,1])
+  assert.equal(view.changed(0,1),true)
+  assert.equal(view.changed(1,0),true)
+  assert.equal(view.changed(0,2),false)
+  assert.deepEqual(view.previous(0,2),[2,1])
 })

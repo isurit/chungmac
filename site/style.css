@@ -257,3 +257,24 @@ nav svg{display:none}
 [data-do=roundImport]{width:100%;color:var(--accent)}
 #transfer .savebar button{width:100%}
 #mapping .row span{flex:0 0 auto}
+
+#mapping{min-width:0}
+#mapping p{margin:4px 0 12px}
+#mapping .score-scroll{overflow:auto;max-height:56vh;border:1px solid var(--line);border-radius:9px}
+#mapping table{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+#mapping th,#mapping td{padding:0;min-width:30px;height:36px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+#mapping tr>:last-child{border-right:0}
+#mapping tbody tr:last-child>*{border-bottom:0}
+#mapping th{position:sticky;z-index:1;background:var(--panel);color:var(--muted);font-size:13px}
+#mapping thead th{top:0}
+#mapping tr>th:first-child{left:0;min-width:38px}
+#mapping thead th:first-child{z-index:2}
+#mapping .self{background:repeating-linear-gradient(135deg,var(--soft) 0 4px,var(--line) 4px 5px)}
+#mapping table button{display:block;width:100%;height:100%;padding:0;min-width:0;min-height:36px;border:0;border-radius:0;background:var(--bg);color:var(--text);font-weight:500}
+#mapping .won,#mapping th.picked{background:var(--selection);color:var(--accent);font-weight:800}
+#mapping .different{box-shadow:inset 0 -3px var(--orange)}
+#mapping .picked button,#mapping table button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#mapping #scorePair{margin:10px 0;color:var(--text);white-space:pre-wrap}
+#mapping .changed-note{color:var(--orange)}
+#mapping details{margin-top:8px}
+#mapping summary{padding:9px 0;font-size:14px}

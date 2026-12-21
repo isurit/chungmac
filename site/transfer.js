@@ -76,3 +76,21 @@ export function importDraft(data,ids,base,rules){
   const {attendance,win}=base||rules
   return {draft:{day,target,ids,scores,attendance,win},changes,replacing:!!base&&!same}
 }
+
+// Rows show the row player's sets, in the original scoreboard order.
+export function scorePreview({count,scores},base){
+  const grid=Array.from({length:count},()=>Array(count).fill(null))
+  const wins=Array(count).fill(0),losses=Array(count).fill(0)
+  for(const [a,b,x,y] of scores){
+    grid[a-1][b-1]=x
+    grid[b-1][a-1]=y
+    wins[(x>y?a:b)-1]++
+    losses[(x>y?b:a)-1]++
+  }
+  const previous=(i,j)=>base?.scores[base.ids[i]+'/'+base.ids[j]]
+  const changed=(i,j)=>{
+    const old=previous(i,j)
+    return !!old&&grid[i][j]!==null&&(grid[i][j]!==old[0]||grid[j][i]!==old[1])
+  }
+  return {grid,wins,losses,previous,changed}
+}

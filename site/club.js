@@ -1,4 +1,4 @@
-import {parseResults,importDraft} from './transfer.js'
+import {parseResults,importDraft,scorePreview} from './transfer.js'
 import {announcement,draftFrom,fixtures,settle,withResult} from './rounds.js'
 import {latestReport} from './report.js'
 import {demoStore,demoPin} from './demo.js'
@@ -136,7 +136,7 @@ export async function startClub({$,esc,notice,today,icons,table}){
   const gameCount=n=>n*(n-1)/2
   function importView(){
     return heading('점수 붙여넣기',button('취소','cancel'))+
-      `<p>Stringify로 복사한 점수표를 붙여넣으세요. 미완료 경기(-)는 기존 점수를 유지합니다.</p>
+      `<p>Stringify에서 복사한 점수를 붙여넣으세요. 미입력 칸은 기존 점수를 유지합니다.</p>
       <form id="transfer"><label>회차 날짜<input id="transferDay" type="date" value="${selected}" required></label>
       <textarea id="transferText" aria-label="경기 결과" placeholder="1: 2 0&#10;2: 1 2&#10;3: 2 0" required maxlength="20000" spellcheck="false" autocomplete="off"></textarea>
       <div id="mapping" aria-live="polite"></div><div class="savebar"><button class="primary" disabled>한 번에 입력</button></div></form>`
@@ -147,30 +147,61 @@ export async function startClub({$,esc,notice,today,icons,table}){
   function transferData(){
     const data=parseResults($('transferText').value.trim(),$('transferDay').value)
     const base=transferBase(data.day)
-    if(base?.ids.length&&base.target!==data.target)throw Error('이 회차는 '+gameLabel(base.target)+'입니다. 점수표와 날짜를 확인하세요.')
-    if(base?.ids.length&&base.ids.length!==data.count)throw Error('이 회차는 '+base.ids.length+'명, 점수표는 '+data.count+'명입니다. 날짜나 참석자를 확인하세요.')
+    if(base?.ids.length&&base.target!==data.target)return {data,warning:'이 회차는 '+gameLabel(base.target)+'입니다. 점수표와 날짜를 확인하세요.'}
+    if(base?.ids.length&&base.ids.length!==data.count)return {data,warning:'이 회차는 '+base.ids.length+'명, 점수표는 '+data.count+'명입니다. 날짜나 참석자를 확인하세요.'}
     return {data,base}
   }
   function previewTransfer(){
-    const submit=$('transfer').querySelector('button')
+    const submit=$('transfer').querySelector('.savebar button')
     submit.disabled=true
     const area=$('mapping')
     area.replaceChildren()
     if(!$('transferText').value.trim())return
     let parsed
     try{parsed=transferData()}catch(error){area.textContent=error.message;return}
-    const {data:{day,target,count,scores},base}=parsed
+    const {data,base,warning}=parsed
+    const {day,target,count,scores}=data
     const members=new Map([...book.members,...(base?.guests||[])].map(m=>[m.id,m.name]))
-    const wins=Array(count).fill(0),losses=Array(count).fill(0)
-    for(const [a,b,x,y] of scores){wins[(x>y?a:b)-1]++;losses[(x>y?b:a)-1]++}
-    area.innerHTML=`<strong>${fmt(day)} · ${gameLabel(target)}</strong>
-      <p>${count}명 · ${scores.length}/${gameCount(count)}경기 입력</p>
-      <p>${base?.ids.length?'기존 참석 순서에 맞춰 입력합니다.':'명단이 없어 번호로 임시 선수를 만듭니다.'}</p>
-      ${wins.map((w,i)=>`<div class="line row"><b>${i+1}번 ${esc(members.get(base?.ids[i])||'')}</b><span>${w}승 ${losses[i]}패</span></div>`).join('')}`
-    submit.disabled=false
+    const {grid,wins,losses,previous,changed}=scorePreview(data,base)
+    const numbers=grid.map((_,i)=>i+1)
+    const name=i=>members.get(base?.ids[i])||''
+    const changes=scores.filter(([a,b])=>changed(a-1,b-1)).length
+    const rows=grid.map((row,i)=>{
+      const cells=row.map((value,j)=>{
+        if(i===j)return '<td class="self" aria-label="본인"></td>'
+        const style=[value===target?'won':'',changed(i,j)?'different':''].join(' ')
+        return `<td><button type="button" data-cell="${i}-${j}" class="${style}" aria-label="${i+1}번 대 ${j+1}번, ${value===null?'미입력':value+'세트'}">${value??'–'}</button></td>`
+      }).join('')
+      return `<tr><th scope="row">${i+1}</th>${cells}</tr>`
+    }).join('')
+    area.innerHTML=`<div class="line"><strong>점수표</strong><small>${count}명 · ${scores.length}/${gameCount(count)}경기</small></div>
+      <p>${fmt(day)} · ${gameLabel(target)}</p>
+      ${warning?'<p class="changed-note">'+esc(warning)+'</p>':''}
+      <div class="score-scroll"><table aria-label="붙여넣은 점수표">
+        <thead><tr><th scope="col">번호</th>${numbers.map(n=>`<th scope="col">${n}</th>`).join('')}</tr></thead>
+        <tbody>${rows}</tbody></table></div>
+      <p id="scorePair" role="status">칸을 누르면 두 선수의 점수를 함께 볼 수 있습니다.</p>
+      ${changes?`<p class="changed-note">기존 점수와 다른 ${changes}경기에 주황색 밑줄을 표시했습니다.</p>`:''}
+      <details><summary>선수별 승패${base?.ids.length?' · 참석 순서':''}</summary>
+      <p>${warning?'붙여넣은 점수만 집계했습니다.':base?.ids.length?'기존 참석 순서대로 입력합니다.':'명단이 없어 번호로 임시 선수를 만듭니다.'}</p>
+      ${wins.map((w,i)=>`<div class="line row"><b>${i+1}번 ${esc(name(i))}</b><span>${w}승 ${losses[i]}패</span></div>`).join('')}</details>`
+    const table=area.querySelector('table')
+    table.onclick=e=>{
+      const cell=e.target.closest('[data-cell]')
+      if(!cell)return
+      const [i,j]=cell.dataset.cell.split('-').map(Number)
+      table.querySelectorAll('.picked').forEach(el=>el.classList.remove('picked'))
+      for(const [r,c] of [[i+1,j+1],[j+1,i+1],[i+1,0],[0,j+1]])table.rows[r].cells[c].classList.add('picked')
+      const pair=grid[i][j]===null?'미입력':grid[i][j]+' : '+grid[j][i]
+      const old=previous(i,j)
+      const note=old&&(changed(i,j)||grid[i][j]===null)?' · 기존 '+old.join(' : ')+(grid[i][j]===null?' 유지':''):''
+      $('scorePair').textContent=`${i+1}번 ${name(i)}  ${pair}  ${j+1}번 ${name(j)}${note}`
+    }
+    submit.disabled=!!warning
   }
   function applyTransfer(){
-    const {data,base}=transferData()
+    const {data,base,warning}=transferData()
+    if(warning)return notice(warning,true)
     const guests=base?.ids.length?base.guests||[]:Array.from({length:data.count},(_,i)=>({
       id:crypto.randomUUID(),name:data.day.replaceAll('-','').slice(2)+' · '+(i+1)+'번',active:false,division:6
     }))
