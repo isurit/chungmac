@@ -297,8 +297,11 @@ nav svg{display:none}
 .reader .member-link b{font-size:1.25rem}
 .reader .member-link small{margin-left:6px;font-weight:400}
 .reader .member-link>span:last-child{flex:none;color:var(--accent);font-size:1.0625rem}
-.reader .report-parts{display:grid;grid-template-columns:1fr 1.45fr 1fr;gap:4px;margin:20px 0 14px}
-.reader #panel .report-parts button{padding:8px 2px;font-size:1.0625rem}
+.reader .report-parts{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:8px;margin:20px 0 16px}
+.reader #panel .report-parts button{
+  min-height:4rem;padding:10px 3px;border-radius:12px;
+  font-size:clamp(1.1875rem,5.6vw,1.375rem);font-weight:750;line-height:1.3;letter-spacing:-.025em
+}
 .reader .report-parts [aria-pressed=true]{color:var(--accent-contrast);background:var(--accent);border-color:var(--accent)}
 .reader .report dl div{display:block;padding:18px 4px}
 .reader .report dt{font-size:1.125rem;margin-bottom:6px}
