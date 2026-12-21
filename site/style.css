@@ -219,8 +219,12 @@ nav svg{display:none}
 .club .dues-year button,.club .dues-summary select{padding-inline:9px}
 .club .dues-summary{font-size:15px}
 #duesFeedback{min-height:24px;color:var(--accent);font-size:14px}
-#duesRows button{width:84px}
-#duesRows button[aria-pressed=false]{color:var(--orange);background:var(--bg);border-color:var(--line)}
+.dues-summary>div{text-align:right}
+.dues-summary small{display:block}
+.dues-buttons{display:grid;grid-template-columns:1fr 1fr .85fr;gap:7px;margin:8px 0 4px}
+#duesRows button{padding:7px 2px;font-size:14px}
+#duesRows button[aria-pressed=true]{color:var(--accent-contrast);background:var(--accent);border-color:var(--accent)}
+#duesRows button[aria-pressed=false]{color:var(--text);background:var(--bg);border-color:var(--line)}
 #duesRows .row{padding-block:7px}
 .dues-link b{text-align:left}
 .dues-link small{display:block;font-weight:400}

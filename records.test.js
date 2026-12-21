@@ -104,19 +104,26 @@ test('home shows latest past results, all members, historical points and verifie
   assert.deepEqual(partial.rows.slice(0,4).map(p=>p.rank),[1,1,1,4])
 })
 
-test('annual dues stay independent by member and year',async()=>{
-  const {setPaid,paidFor}=await import('./site/records.js')
+test('dues distinguish installments from annual payment and stay independent by year',async()=>{
+  const {toggleDues,duesFor}=await import('./site/records.js')
   const {demoStore}=await import('./site/demo.js')
   const book=demoStore('2026-12-21').read()
   const m=book.members[0],other=book.members[1]
-  setPaid(m,2026,false)
-  assert.equal(paidFor(m,2025),true)
-  assert.equal(paidFor(m,2026),false)
-  assert.equal(paidFor(other,2026),true)
-  setPaid(m,2026,true)
-  setPaid(m,2026,true)
+  const toggle=period=>toggleDues(m,2026,period)
+  assert.equal(toggle('annual'),'none')
+  assert.equal(toggle('first'),'first')
+  assert.equal(toggle('second'),'both')
+  assert.equal(duesFor(m,2026).annual,false)
+  assert.equal(toggle('first'),'second')
+  assert.equal(toggle('annual'),'annual')
+  assert.deepEqual(duesFor(m,2026),{state:'annual',first:true,second:true,full:true,annual:true})
+  assert.equal(toggle('second'),'first')
+  assert.equal(duesFor(m,2025).state,'both')
+  assert.equal(duesFor(other,2026).state,'annual')
+  m.paidYears=[2024]
+  assert.equal(duesFor(m,2024).full,true)
+  assert.equal(toggleDues(m,2024,'first'),'second')
   validate(book)
-  assert.equal(paidFor(m,2026),true)
-  m.paidYears.push(2026)
+  m.dues[2026]='invalid'
   assert.throws(()=>validate(book))
 })

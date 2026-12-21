@@ -27,7 +27,9 @@ export function demoStore(today){
     .map((name,i)=>({id:crypto.randomUUID(),name,division:3+i%6,active:i!==11}))
   const year=Number(today.slice(0,4))
   book.members.forEach((m,i)=>{
-    m.paidYears=[...(i%4!==2?[year-1]:[]),...(i<8?[year]:[])]
+    m.dues={}
+    if(i%4!==2)m.dues[year-1]='both'
+    if(i<8)m.dues[year]=i<4?'annual':i<6?'both':i===6?'first':'second'
   })
   const last=new Date(today+'T00:00:00Z')
   last.setUTCDate(last.getUTCDate()-(last.getUTCDay()+1)%7)

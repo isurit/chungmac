@@ -21,6 +21,12 @@ export function validate(book){
     check(int(m.division,1,11)&&typeof m.active==='boolean')
     const years=m.paidYears??[]
     check(Array.isArray(years)&&years.every(y=>int(y,1000,9999))&&new Set(years).size===years.length)
+    if(m.dues!==undefined){
+      check(m.dues&&typeof m.dues==='object'&&!Array.isArray(m.dues))
+      for(const [year,state] of Object.entries(m.dues)){
+        check(/^[1-9]\d{3}$/.test(year)&&['first','second','both','annual'].includes(state)&&!years.includes(+year))
+      }
+    }
     ids.add(m.id);names.add(m.name.toLowerCase())
   }
   for(const e of book.events){
@@ -83,10 +89,26 @@ export function retainedMatches(previous,entries){
   return previous.matches.filter(m=>unchanged.has(m.winner)&&unchanged.has(m.loser))
 }
 
-export const paidFor=(member,year)=>member.paidYears?.includes(year)??false
-export function setPaid(member,year,paid){
-  const years=new Set(member.paidYears||[])
-  if(paid)years.add(year)
-  else years.delete(year)
-  member.paidYears=[...years].sort((a,b)=>a-b)
+export function duesFor(member,year){
+  const state=member.dues?.[year]??(member.paidYears?.includes(year)?'both':'none')
+  const full=state==='both'||state==='annual'
+  return {state,first:full||state==='first',second:full||state==='second',full,annual:state==='annual'}
+}
+
+export function toggleDues(member,year,period){
+  const current=duesFor(member,year)
+  let {first,second}=current
+  let state
+  if(period==='annual')state=current.annual?'none':'annual'
+  else{
+    if(period==='first')first=!first
+    else if(period==='second')second=!second
+    else throw Error('invalid')
+    state=first&&second?'both':first?'first':second?'second':'none'
+  }
+  if(member.paidYears)member.paidYears=member.paidYears.filter(y=>y!==year)
+  member.dues??={}
+  if(state==='none')delete member.dues[year]
+  else member.dues[year]=state
+  return state
 }
