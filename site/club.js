@@ -1,3 +1,4 @@
+import {burst,emblem,mark,matchBanner,place,symbol} from './court.js'
 import {parseResults,importDraft,scorePreview} from './transfer.js'
 import {announcement,draftFrom,fixtures,settle,withResult} from './rounds.js'
 import {latestReport} from './report.js'
@@ -29,7 +30,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
   const fmt=day=>day.replaceAll('-','.')
   const pct=n=>n===null?'–':+(n*100).toFixed(1)+'%'
   const sorted=()=>[...book.members].sort((a,b)=>a.name.localeCompare(b.name,'ko'))
-  const heading=(title,action='')=>`<div class="line"><h1>${title}</h1>${action}</div>`
+  const heading=(title,action='')=>`<div class="line"><h1>${!admin&&icons[tab]?symbol(icons[tab]):''}${title}</h1>${action}</div>`
   const empty=(title,body)=>`<div class="blank"><strong>${title}</strong><p>${body}</p></div>`
   const tools=()=>`<details><summary>배점과 통계 기준</summary>
     <form id="rules">${number('min','최고 승률 최소 경기 수',book.rules.min,1)}
@@ -470,25 +471,24 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     const {day,rows,cumulative,complete,awards,issued}=report
     const [,m,d]=day.split('-').map(Number)
     const weekday='일월화수목금토'[new Date(day).getUTCDay()]
-    const awardsList=awards.map(a=>`<div><dt>${a.title}</dt><dd><b>${a.names.map(esc).join(', ')}</b><small>${esc(a.note)}</small></dd></div>`).join('')
+    const awardsList=awards.map(a=>`<div>${admin?'':emblem(a.title)}<dt>${a.title}${admin?'':burst}</dt><dd><b>${a.names.map(esc).join(', ')}</b><small>${esc(a.note)}</small></dd></div>`).join('')
     const num=n=>n.toLocaleString('ko-KR')
     const diff=n=>n>0?'+'+n:n
     const showDiff=admin&&complete
     const podium=table(['순위','회원',...resultColumns(),...(showDiff?['득실']:[]),admin?'획득 P':'포인트'],
-      rows.map(r=>[r.rank===1?'<span class="winner">1</span>':r.rank??'–',esc(r.name),...resultCells(r),...(showDiff?[diff(r.d)]:[]),num(r.gain)]))
+      rows.map(r=>[!admin?place(r.rank):r.rank===1?'<span class="winner">1</span>':r.rank??'–',esc(r.name),...resultCells(r),...(showDiff?[diff(r.d)]:[]),num(r.gain)]))
     const ledger=table(['순위','회원','참석',admin?'이번 모임':'이번',admin?'누적 P':'누적'],
       cumulative.map(r=>[r.rank,esc(r.name),r.count+'회',num(r.gain),num(r.total)]))
     if(!admin){
       const parts=[['standings','순위표'],['balances','전체 포인트'],['awards','수상자']]
-      const choices=parts.map(([id,label])=>`<button type="button" data-do="report" data-id="${id}" aria-pressed="${reportPart===id}">${label}</button>`).join('')
+      const choices=parts.map(([id,label])=>`<button type="button" data-do="report" data-id="${id}" aria-pressed="${reportPart===id}">${emblem(id)}${label}</button>`).join('')
       const content={
         standings:podium+`<p>${complete?'승수가 같으면 맞대결 결과와 세트 득실 등을 반영합니다.':'승수가 많고 패수가 적은 순입니다. 승패가 같으면 공동 순위입니다.'}</p>`,
         balances:'<p>첫 모임부터 '+fmt(day)+'까지 · 회원 '+cumulative.length+'명</p>'+ledger,
         awards:awardsList?'<dl>'+awardsList+'</dl>':'<p>모든 경기 결과가 있어야 수상자를 정할 수 있습니다.</p>'
       }
       return `<article class="report">
-        <h1>${m}월 ${d}일 (${weekday}) 모임</h1>
-        <p>${rows.length}명 참석${complete?' · '+(rows.length*(rows.length-1)/2)+'경기':''} · 총 ${num(issued)}포인트</p>
+        ${matchBanner(day,`${m}월 ${d}일 (${weekday}) 모임`,`${rows.length}명 참석${complete?' · '+(rows.length*(rows.length-1)/2)+'경기':''} · 총 ${num(issued)}포인트`,icons.일정)}
         <div class="report-parts" role="group" aria-label="모임 결과">${choices}</div>
         <section id="${reportPart}" aria-live="polite">${content[reportPart]}</section>
       </article>`
@@ -516,7 +516,10 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       ${primary('관리자 모드로 전환')}${button('취소','exitLogin')}</form>
       <p>시연용 화면입니다. 실제 비밀번호나 개인정보를 입력하지 마세요.</p>`
   }
+  const brand=document.querySelector('header .home')
+  brand.insertAdjacentHTML('afterbegin',mark)
   function render(){
+    const changedTab=document.body.dataset.tab!==tab||document.body.classList.contains('reader')===admin
     document.body.classList.toggle('reader',!admin)
     document.body.dataset.tab=tab
     document.body.classList.add('club')
@@ -533,6 +536,10 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     panel.innerHTML=login?loginView():member?
       memberDetail(member):
       ({홈:home,회차:admin?roundView:home,회비:admin?duesView:home,일정:admin&&planning?planForm:upcoming,회원:members,전적:records,통계:stats,결산:annual})[tab]()
+    if(!admin&&changedTab){
+      panel.querySelector('.match-banner')?.classList.add('opening')
+      nav.querySelector('[aria-current]')?.classList.add('entering')
+    }
     if(admin&&$('duesRows'))duesRows()
     if($('people'))people()
     if($('completion')){updateGames();bindGameBoard()}
