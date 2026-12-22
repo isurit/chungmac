@@ -5,16 +5,14 @@ const table=(label,headers,rows)=>`<table aria-label="${label}"><thead><tr>${hea
 
 export function annual2026(data,css){
   const {members,awards,december,officers,joins}=data
-  const roster=members?.split(' ')
+  const roster=members.split(' ')
   function standings(label,list){
-    const individual=!!list[0][0]
-    const rows=list.flatMap(([name,points],i)=>{
+    const rows=list.map(([name,points])=>{
       const rank=list.findIndex(pair=>pair[1]===points)+1
-      const count=list.filter(pair=>pair[1]===points).length
-      if(!individual&&rank!==i+1)return []
-      return [[(count>1?'공동 ':'')+rank+'위',individual?name:count+'명',points+'P']]
+      const tied=list.filter(pair=>pair[1]===points).length>1
+      return [(tied?'공동 ':'')+rank+'위',name,points+'P']
     })
-    return table(label,['순위',individual?'회원':'인원',individual?'포인트':'1인당 포인트'],rows)
+    return table(label,['순위','회원','포인트'],rows)
   }
   const total=awards.reduce((sum,row)=>sum+row[1],0)
   return `<!doctype html>
@@ -45,10 +43,10 @@ ${standings('12월 입상 포인트',december)}
 <p>2025년 말 28명에서 <strong>32명</strong>으로 4명 늘었습니다. (14.3% 증가)</p>
 ${table('신규 가입과 재가입 인원',['연도','신규','재가입','합계'],[['2025년','2명','1명','3명'],['2026년','3명','2명','5명']])}
 <p>2026년에는 5명이 가입하거나 복귀했고, 1명이 명단에서 빠졌습니다.</p>
-${roster?`<details open><summary>등록 회원 32명</summary><ul>${roster.map(n=>'<li>'+esc(n)+'</li>').join('')}</ul></details>`:''}
+<details open><summary>등록 회원 32명</summary><ul>${roster.map(n=>'<li>'+esc(n)+'</li>').join('')}</ul></details>
 ${joins?`<details><summary>가입·재가입 이력 8건</summary>${table('가입 이력',['연월','회원','구분'],joins)}</details>`:''}</section>
 <section id="officers"><h2>2027년 임원진</h2>
-${table('2027년 임원진',['직책',officers?'회원':'인원'],officers?Object.entries(officers).map(([role,names])=>[role,names.replaceAll(' ',', ')]):[['회장','1명'],['총무','2명']])}</section>
+${table('2027년 임원진',['직책','회원'],Object.entries(officers).map(([role,names])=>[role,names.replaceAll(' ',', ')]))}</section>
 </div></div>
 </main><footer><a href="./">청맥 홈</a><a href="#top">맨 위로 ↑</a></footer></body></html>`
 }
