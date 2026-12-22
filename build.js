@@ -15,7 +15,7 @@ async function bundle(admin){
   if(!demo)html=html.replace("connect-src 'none'",'connect-src '+url).replace('<body>','<body class="club"><noscript>자바스크립트를 켜 주세요.</noscript>')
   if(!demo&&!admin)html=html.replace('<title>',`<link rel="preconnect" href="${url}" crossorigin>\n<title>`)
   if(admin)html=html.replace('<title>청맥</title>','<title>청맥 운영</title>')
-  cpSync('site/paddle.webp',dir+'/paddle.webp')
+  cpSync('site/dawn.webp',dir+'/dawn.webp')
   cpSync('site/style.css',dir+'/style.css')
   await build({entryPoints:['site/app.js'],bundle:true,minify:true,outfile:dir+'/app.js',define:{CM_ANNUAL_HTML:JSON.stringify(annualTab),CM_ADMIN:JSON.stringify(admin),CM_DEMO:JSON.stringify(demo),CM_URL:JSON.stringify(demo?'':url),CM_KEY:JSON.stringify(demo?'':key)}})
   const version=createHash('sha256').update(readFileSync(dir+'/app.js')).digest('hex').slice(0,16)

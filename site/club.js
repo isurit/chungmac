@@ -1,4 +1,4 @@
-import {burst,emblem,mark,matchBanner,place,symbol} from './court.js'
+import {burst,emblem,matchBanner,place,symbol} from './court.js'
 import {parseResults,importDraft,scorePreview} from './transfer.js'
 import {announcement,draftFrom,fixtures,settle,withResult} from './rounds.js'
 import {latestReport} from './report.js'
@@ -516,8 +516,6 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       ${primary('관리자 모드로 전환')}${button('취소','exitLogin')}</form>
       <p>시연용 화면입니다. 실제 비밀번호나 개인정보를 입력하지 마세요.</p>`
   }
-  const brand=document.querySelector('header .home')
-  brand.insertAdjacentHTML('afterbegin',mark)
   function render(){
     const changedTab=document.body.dataset.tab!==tab||document.body.classList.contains('reader')===admin
     document.body.classList.toggle('reader',!admin)

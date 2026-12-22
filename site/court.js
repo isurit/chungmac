@@ -15,12 +15,6 @@ export const burst=`<svg aria-hidden="true" class="celebrate" viewBox="0 0 48 32
   <path stroke="#ef563b" d="m28 12 3-5m-4 20 5 2"/>
   <path stroke="#1cbca8" d="m37 14 5-3m-27 17-3 2"/>
 </svg>`
-export const mark=`<svg aria-hidden="true" class="club-mark" viewBox="0 0 40 40">
-  <path fill="#0bb79e" d="M12 8C12 3 16 1 21 1h7c0 5-4 7-9 7Z"/>
-  <path fill="currentColor" d="M3 11h34a7 7 0 0 1-7 7h-6C21 28 13 36 2 38v-5c0-2 1-3 3-4 5-2 9-6 11-11H3Z"/>
-  <path fill="currentColor" d="M25 21c3 5 7 8 13 10v7c-7-1-13-5-17-10Z"/>
-  </svg>`
-
 export function place(rank){
   if(!rank||rank>3)return rank??'–'
   return `<span class="medal medal-${rank}"><svg aria-hidden="true" viewBox="0 0 32 36">
@@ -31,12 +25,7 @@ export function place(rank){
 
 export function matchBanner(day,title,summary,calendar){
   return `<div class="match-banner">
-    <svg class="rally-lines" aria-hidden="true" viewBox="0 0 360 160" fill="none">
-      <path d="M-15 190 350 15M60 200 390 42M96 209 381 71" stroke="#459dff" stroke-width="14" opacity=".28"/>
-      <path d="m90 168 200-96m-97-10 120-57m-15 125 110-52" stroke="#71f5df" stroke-width="3"/>
-      <path d="m174 47 105-50m-33 160 120-57M90 147l76-36" stroke="#fff" opacity=".68"/>
-    </svg>
-    <div class="serve" aria-hidden="true"><img src="paddle.webp" width="520" height="520" alt=""><i></i></div>
+    <img class="dawn" src="dawn.webp" width="1440" height="480" alt="">
     <div class="match-copy"><div>${symbol(calendar)}${day.slice(0,4)}년</div>
     <h1>${title}</h1><p>${summary}</p></div>
   </div>`
