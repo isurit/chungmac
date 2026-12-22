@@ -1,3 +1,4 @@
+import {annualLabels} from './annual.js'
 import {burst,emblem,place,symbol} from './court.js'
 import {parseResults,importDraft,scorePreview} from './transfer.js'
 import {announcement,draftFrom,fixtures,settle,withResult} from './rounds.js'
@@ -15,8 +16,16 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
   const publicRoutes={home:'홈',schedule:'일정',members:'회원',records:'전적',stats:'통계',...(CM_ANNUAL_HTML?{annual:'결산'}:{})}
   const routes={...publicRoutes,rounds:'회차',dues:'회비'}
   const visibleTabs=()=>Object.values(admin?routes:publicRoutes)
-  const resolveTab=route=>Object.hasOwn(admin?routes:publicRoutes,route)?routes[route]:'홈'
+  const resolveTab=route=>{
+    const main=route.split('/')[0]
+    return Object.hasOwn(admin?routes:publicRoutes,main)?routes[main]:'홈'
+  }
+  function annualSelection(route){
+    const part=route.split('/')[1]
+    return Object.hasOwn(annualLabels,part)?part:'points'
+  }
   const initial=location.hash.slice(1)
+  let annualPart=annualSelection(initial)
   let book=await storage.read(),tab=resolveTab(initial),edit='',selected=today,year=today.slice(0,4),half=0,sort='points'
   if(demo){
     selected=book.events[0].day
@@ -538,6 +547,13 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     if(!admin&&changedTab){
       nav.querySelector('[aria-current]')?.classList.add('entering')
     }
+    if(panel.querySelector('.annual')){
+      for(const control of panel.querySelectorAll('[data-do=annualPart]')){
+        const active=control.dataset.id===annualPart
+        control.setAttribute('aria-pressed',String(active))
+        $(control.dataset.id).hidden=!active
+      }
+    }
     if(admin&&$('duesRows'))duesRows()
     if($('people'))people()
     if($('completion')){updateGames();bindGameBoard()}
@@ -549,18 +565,19 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
   let cursor=0,restoring=false,saved=false
   const savedNotice=()=>notice(cloud?'저장했습니다.':demo?'데모에 반영했습니다.':'이 브라우저에 저장했습니다.')
   history.scrollRestoration='manual'
-  const url=()=> '#'+Object.keys(routes).find(k=>routes[k]===tab)
+  const url=()=>tab==='결산'&&annualPart!=='points'
+    ?'#annual/'+annualPart:'#'+Object.keys(routes).find(k=>routes[k]===tab)
   function snapshot(){
     const controls={}
     for(const id of ['query','duesSearch','duesScope','duesStatus']){
       if($(id))controls[id]=$(id).value
     }
-    return {tab,reportPart,profile,edit,login,planning,selected,year,half,sort,filter,player,opponent,
+    return {tab,reportPart,annualPart,profile,edit,login,planning,selected,year,half,sort,filter,player,opponent,
       duesYear,controls,scroll:window.scrollY}
   }
   function remember(){frames[cursor]=snapshot()}
   function key(view){
-    return [view.tab,view.tab==='홈'?view.reportPart:'',view.profile,view.edit,view.login,view.planning,view.tab==='회차'?view.selected:''].join('|')
+    return [view.tab,view.tab==='홈'?view.reportPart:view.tab==='결산'?view.annualPart:'',view.profile,view.edit,view.login,view.planning,view.tab==='회차'?view.selected:''].join('|')
   }
   function reset(replace=false){
     if(!replace&&key(frames[cursor])!==key(snapshot())){
@@ -574,7 +591,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     remember()
   }
   function restore(view){
-    ;({tab,reportPart,profile,edit,login,planning,selected,year,half,sort,filter,player,opponent,duesYear}=view)
+    ;({tab,reportPart,annualPart,profile,edit,login,planning,selected,year,half,sort,filter,player,opponent,duesYear}=view)
     if(!admin){edit='';planning='';filter='전체';if(!visibleTabs().includes(tab))tab='홈'}
     if(admin)login=false
     if(edit&&edit!=='new'&&!book.members.some(m=>m.id===edit))edit=''
@@ -595,6 +612,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       if(!warn()){history.pushState({session,cursor},'',url());return}
       const route=location.hash.slice(1)
       tab=resolveTab(route)
+      annualPart=annualSelection(route)
       profile=edit=planning='';login=false
       cursor=0;frames.length=0;reset(true);return
     }
@@ -661,6 +679,13 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       requestAnimationFrame(()=>panel.querySelector('.report-parts [aria-pressed=true]')?.focus({preventScroll:true}))
       return
     }
+    if(action==='annualPart'&&tab==='결산'&&Object.hasOwn(annualLabels,id)){
+      if(id===annualPart)return
+      annualPart=id
+      reset()
+      requestAnimationFrame(()=>panel.querySelector('.annual-jumps [aria-pressed=true]')?.focus({preventScroll:true}))
+      return
+    }
     if(action==='jump'){
       if(id==='top')window.scrollTo(0,0)
       else $(id).scrollIntoView({block:'start'})
@@ -725,6 +750,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     if(action==='tab'){
       if(!visibleTabs().includes(id)||!warn())return
       if(id==='홈')reportPart='standings'
+      if(id==='결산')annualPart='points'
       if(id==='회비'){
         if(tab==='회비')return
         duesYear=currentYear

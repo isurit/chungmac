@@ -23,3 +23,14 @@ test('2026 final points already include December; preserve tied ranks',()=>{
   assert.match(page,/공동 10위/)
   assert.doesNotMatch(page,/null|undefined|380,000원|가입·재가입 이력|2026.01/)
 })
+
+test('annual sections have distinct controls instead of scroll jumps',async()=>{
+  const {annualContent}=await import('./site/annual.js')
+  const data=JSON.parse(readFileSync('site/annual-2026.json','utf8'))
+  const html=annualContent(data,true)
+  assert.doesNotMatch(html,/data-do="jump"/)
+  for(const id of ['points','league','members','officers']){
+    assert(html.includes(`data-do="annualPart" data-id="${id}" aria-controls="${id}"`))
+    assert(html.includes(`<section id="${id}">`))
+  }
+})

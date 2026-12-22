@@ -22,8 +22,12 @@ strong{color:var(--text)}
 table{width:100%;border-collapse:collapse;text-align:center}
 th,td{padding:10px 4px;border-bottom:1px solid var(--line)}
 th{background:var(--soft)}
-#points td:last-child,#league td:last-child{color:var(--blue);font-weight:700}
+:is(#points,#league,#annual-points,#annual-league) td:last-child{color:var(--blue);font-weight:700}
 details{border-block-start:1px solid var(--line)}
 ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:9px 0;text-align:center;margin:6px 0 22px}
-@media(min-width:780px){.columns{display:grid;grid-template-columns:1fr 1fr;gap:6%}.annual-jumps{justify-content:flex-start;gap:32px}}
+main{max-width:720px;margin:auto}
+.annual-jumps{display:grid;grid-template-columns:1.4fr 1.2fr .8fr .9fr;gap:4px;border:0;margin-top:16px}
+.annual-jumps a{background:var(--soft);border-radius:8px;text-align:center}
+.annual-jumps [aria-current]{background:var(--blue);color:var(--bg)}
+@media print{.annual-jumps{display:none}section[hidden]{display:block}}
 @media(max-width:359px){header{font-size:13px}dt{font-size:14px}.annual-jumps{font-size:15px}}

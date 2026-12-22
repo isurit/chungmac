@@ -358,16 +358,13 @@ nav svg{display:none}
 .annual dt{font-size:clamp(14px,4vw,16px);color:var(--muted)}
 .annual dd{margin:0;font-weight:750;font-size:clamp(24px,5vw,32px)}
 .annual dl div:last-child dd,.annual :is(#points,#league) td:last-child{color:var(--accent);font-weight:700}
-.annual-jumps{display:flex;justify-content:space-between;gap:4px;border-bottom:1px solid var(--line)}
-.club #panel .annual-jumps button{font-size:clamp(15px,4.4vw,18px);color:var(--accent);background:none;border:0;padding:6px 0}
-.annual section{margin-top:26px}
+.annual-jumps{display:grid;grid-template-columns:1.4fr 1.2fr .8fr .9fr;gap:4px}
+.club #panel .annual-jumps button{font-size:clamp(15px,4.4vw,18px);padding:6px 0}
+.club #panel .annual-jumps [aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-contrast)}
+.annual section{margin-top:20px}
 .annual section h2{margin-bottom:14px}
 .annual ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:10px 0;text-align:center}
 .annual summary{color:var(--accent)}
-@media(min-width:780px){
-  .annual .columns{display:grid;grid-template-columns:1fr 1fr;gap:6%}
-  .annual-jumps{justify-content:flex-start;gap:32px}
-}
 @media(max-width:359px){
   .club nav:has(button:nth-child(8)){overflow-x:auto}
   .club nav:has(button:nth-child(8)) button{min-width:44px}
