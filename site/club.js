@@ -861,4 +861,9 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
   }
   else if(!cloud)$('auth').insertAdjacentHTML('afterend','<small>이 브라우저에만 저장</small>')
   reset(true)
+  if(cloud?.readOnly)return fresh=>{
+    const view=snapshot()
+    book=fresh
+    restore(view)
+  }
 }
