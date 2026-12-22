@@ -21,6 +21,7 @@ export function validate(book){
     check(typeof m.id==='string'&&/^[a-f0-9-]{36}$/.test(m.id)&&!ids.has(m.id))
     check(typeof m.name==='string'&&m.name===m.name.trim()&&m.name.length>0&&m.name.length<=40&&!names.has(m.name.toLowerCase()))
     check(int(m.division,1,11)&&typeof m.active==='boolean')
+    check(m.guest==null||typeof m.guest==='boolean'&&(!m.guest||m.active))
     const years=m.paidYears??[]
     check(Array.isArray(years)&&years.every(y=>int(y,1000,9999))&&new Set(years).size===years.length)
     if(m.dues!==undefined){
@@ -118,7 +119,7 @@ export function toggleDues(member,year,period){
 
 export function duesList(members,year,status,query=''){
   const search=query.trim().toLowerCase()
-  const rows=members.map(member=>({member,...duesFor(member,year)}))
+  const rows=members.filter(m=>!m.guest).map(member=>({member,...duesFor(member,year)}))
   const filters={
     all:()=>true,unpaid:r=>!r.full,first:r=>!r.first,second:r=>!r.second,
     none:r=>r.state==='none',partial:r=>r.first!==r.second,full:r=>r.full,annual:r=>r.annual

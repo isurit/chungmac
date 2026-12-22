@@ -44,11 +44,14 @@ test('public projection excludes private fields, future results and writes',asyn
   const data=await demoStore('2024-06-30').read()
   data.events.push({...data.events[0],day:'9999-12-31'})
   for(const v of [data,data.rules,...data.members,...data.events,...data.plans,...data.events[0].entries,...data.events[0].matches])v.privateNote='secret'
+  await db.exec(readFileSync('public-report.sql','utf8'))
+  data.members[0].guest=true
   data.members[0].paidYears=[2019]
   await db.query('update public.club_book set data=$1',[JSON.stringify(data)])
   await db.exec('set role anon')
   const view=(await db.query('select * from public.club_report')).rows[0]
   validate(view)
+  assert.equal(view.members[0].guest,true)
   assert.equal(view.members.length,data.members.length)
   assert.equal(view.events.length,data.events.length-1)
   assert.doesNotMatch(JSON.stringify(view),/secret|privateNote|paidYears|dues|9999-12/)

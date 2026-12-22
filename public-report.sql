@@ -1,8 +1,8 @@
 begin;
-create view public.club_report with (security_barrier=true) as
+create or replace view public.club_report with (security_barrier=true) as
 select 1 as version,
   jsonb_build_object('attendance',data#>'{rules,attendance}','win',data#>'{rules,win}','min',data#>'{rules,min}') as rules,
-  (select coalesce(jsonb_agg(m),'[]') from jsonb_to_recordset(data->'members') m(id text,name text,division int,active boolean)) as members,
+  (select coalesce(jsonb_agg(m),'[]') from jsonb_to_recordset(data->'members') m(id text,name text,division int,active boolean,guest boolean)) as members,
   (select coalesce(jsonb_agg(p),'[]') from jsonb_to_recordset(data->'plans') p(day text,title text,"time" text)) as plans,
   (select coalesce(jsonb_agg(jsonb_build_object(
     'day',e.day,'target',coalesce(e.target,2),'attendance',e.attendance,'win',e.win,

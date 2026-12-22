@@ -143,3 +143,21 @@ test('dues filters count each member once and prioritize fully unpaid members',a
   assert.equal(duesList(members,2026,'unpaid',' 강하늘 ').list.length,0)
   assert.equal(duesList(members,2026,'annual',' 강하늘 ').list.length,1)
 })
+
+test('guest plays and retains history but is omitted from dues and member point totals',async()=>{
+  const {duesList}=await import('./site/records.js')
+  const {latestReport}=await import('./site/report.js')
+  const b=emptyBook()
+  const guest={id:crypto.randomUUID(),name:'초대 선수',active:true,guest:true,division:5,paidYears:[2025]}
+  const member={id:crypto.randomUUID(),name:'선수',active:true,division:6}
+  b.members=[guest,member]
+  b.events=[{day:'2026-12-19',attendance:0,win:0,entries:[{id:guest.id,w:1,l:0},{id:member.id,w:0,l:1}],matches:[{winner:guest.id,loser:member.id,loserSets:0}]}]
+  const report=latestReport(validate(b),'2026-12-22')
+  assert.equal(report.rows[0].guest,true)
+  assert.deepEqual(report.cumulative.map(r=>r.id),[member.id])
+  assert.equal(duesList(b.members,2026,'unpaid').counts.all,1)
+  guest.guest=false
+  assert.equal(duesList(b.members,2025,'full').list[0].member.id,guest.id)
+  guest.guest='false'
+  assert.throws(()=>validate(b))
+})

@@ -20,7 +20,7 @@ export function latestReport(book,today){
     member.total+=points(e,r)
     if(e===latest)member.gain=points(e,r)
   }
-  const cumulative=place([...totals.values()].sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'ko')),(a,b)=>a.total===b.total)
+  const cumulative=place([...totals.values()].filter(m=>!m.guest).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'ko')),(a,b)=>a.total===b.total)
   const players=latest.entries.map(r=>({...totals.get(r.id),w:r.w,l:r.l}))
   const ids=new Map(players.map((r,i)=>[r.id,i]))
   const target=latest.target??2
