@@ -1,4 +1,4 @@
-import {burst,emblem,matchBanner,place,symbol} from './court.js'
+import {burst,emblem,place,symbol} from './court.js'
 import {parseResults,importDraft,scorePreview} from './transfer.js'
 import {announcement,draftFrom,fixtures,settle,withResult} from './rounds.js'
 import {latestReport} from './report.js'
@@ -488,7 +488,8 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
         awards:awardsList?'<dl>'+awardsList+'</dl>':'<p>모든 경기 결과가 있어야 수상자를 정할 수 있습니다.</p>'
       }
       return `<article class="report">
-        ${matchBanner(day,`${m}월 ${d}일 (${weekday}) 모임`,`${rows.length}명 참석${complete?' · '+(rows.length*(rows.length-1)/2)+'경기':''} · 총 ${num(issued)}포인트`,icons.일정)}
+        <h1 class="meeting-title"><time datetime="${day}">${day.slice(0,4)}년 ${m}월 ${d}일 (${weekday})</time> 모임</h1>
+        <p>${rows.length}명 참석${complete?' · '+(rows.length*(rows.length-1)/2)+'경기':''} · 총 ${num(issued)}포인트</p>
         <div class="report-parts" role="group" aria-label="모임 결과">${choices}</div>
         <section id="${reportPart}" aria-live="polite">${content[reportPart]}</section>
       </article>`
@@ -535,7 +536,6 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       memberDetail(member):
       ({홈:home,회차:admin?roundView:home,회비:admin?duesView:home,일정:admin&&planning?planForm:upcoming,회원:members,전적:records,통계:stats,결산:annual})[tab]()
     if(!admin&&changedTab){
-      panel.querySelector('.match-banner')?.classList.add('opening')
       nav.querySelector('[aria-current]')?.classList.add('entering')
     }
     if(admin&&$('duesRows'))duesRows()

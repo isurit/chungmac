@@ -22,11 +22,3 @@ export function place(rank){
     <circle cx="16" cy="21" r="14" fill="currentColor"/><circle cx="16" cy="21" r="11" stroke="white" stroke-opacity=".68" stroke-width="1.4" fill="none"/>
     </svg><b>${rank}</b></span>`
 }
-
-export function matchBanner(day,title,summary,calendar){
-  return `<div class="match-banner">
-    <img class="dawn" src="dawn.webp" width="1440" height="480" alt="">
-    <div class="match-copy"><div>${symbol(calendar)}${day.slice(0,4)}년</div>
-    <h1>${title}</h1><p>${summary}</p></div>
-  </div>`
-}
