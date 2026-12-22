@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import {build} from 'esbuild'
 import {cpSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 const url=process.env.SUPABASE_URL||'',key=process.env.SUPABASE_PUBLISHABLE_KEY||''
@@ -10,9 +11,10 @@ async function bundle(admin){
   let html=readFileSync('site/index.html','utf8')
   if(!demo)html=html.replace("connect-src 'none'",'connect-src '+url).replace('<body>','<body class="club"><noscript>자바스크립트를 켜 주세요.</noscript>')
   if(admin)html=html.replace('<title>청맥</title>','<title>청맥 운영</title>')
-  writeFileSync(dir+'/index.html',html)
   cpSync('site/style.css',dir+'/style.css')
   await build({entryPoints:['site/app.js'],bundle:true,minify:true,outfile:dir+'/app.js',define:{CM_ADMIN:JSON.stringify(admin),CM_DEMO:JSON.stringify(demo),CM_URL:JSON.stringify(demo?'':url),CM_KEY:JSON.stringify(demo?'':key)}})
+  const version=createHash('sha256').update(readFileSync(dir+'/app.js')).digest('hex').slice(0,16)
+  writeFileSync(dir+'/index.html',html.replace('src="app.js"',`src="app.js?v=${version}"`))
 }
 await bundle(false)
 if(url)await bundle(true)
