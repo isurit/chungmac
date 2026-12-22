@@ -469,8 +469,9 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     const awardsList=awards.map(a=>`<div><dt>${a.title}</dt><dd><b>${a.names.map(esc).join(', ')}</b><small>${esc(a.note)}</small></dd></div>`).join('')
     const num=n=>n.toLocaleString('ko-KR')
     const diff=n=>n>0?'+'+n:n
-    const podium=table(['순위','회원',...resultColumns(),...(complete?['득실']:[]),admin?'획득 P':'포인트'],
-      rows.map(r=>[r.rank===1?'<span class="winner">1</span>':r.rank??'–',esc(r.name),...resultCells(r),...(complete?[diff(r.d)]:[]),num(r.gain)]))
+    const showDiff=admin&&complete
+    const podium=table(['순위','회원',...resultColumns(),...(showDiff?['득실']:[]),admin?'획득 P':'포인트'],
+      rows.map(r=>[r.rank===1?'<span class="winner">1</span>':r.rank??'–',esc(r.name),...resultCells(r),...(showDiff?[diff(r.d)]:[]),num(r.gain)]))
     const ledger=table(['순위','회원','참석',admin?'이번 모임':'이번',admin?'누적 P':'누적'],
       cumulative.map(r=>[r.rank,esc(r.name),r.count+'회',num(r.gain),num(r.total)]))
     if(!admin){
