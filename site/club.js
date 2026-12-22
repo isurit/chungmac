@@ -29,6 +29,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
   const fmt=day=>day.replaceAll('-','.')
   const pct=n=>n===null?'–':+(n*100).toFixed(1)+'%'
   const sorted=()=>[...book.members].sort((a,b)=>a.name.localeCompare(b.name,'ko'))
+  const annualLink=`<a class="annual-link" href="${CM_ADMIN?'../':''}2026.html">2026년 결산 <span aria-hidden="true">›</span></a>`
   const heading=(title,action='')=>`<div class="line"><h1>${title}</h1>${action}</div>`
   const empty=(title,body)=>`<div class="blank"><strong>${title}</strong><p>${body}</p></div>`
   const tools=()=>`<details><summary>배점과 통계 기준</summary>
@@ -397,7 +398,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     const years=[...new Set([today.slice(0,4),...book.events.map(e=>e.day.slice(0,4))])].sort().reverse()
     if(!years.includes(year))year=years[0]
     const {rows,events,attendance,best}=summary(book,year,half)
-    const top=heading('기간별 통계')+`<div class="filters"><select id="year" aria-label="연도">${options(years.map(y=>[y,y+'년']),year)}</select>
+    const top=heading('기간별 통계',annualLink)+`<div class="filters"><select id="year" aria-label="연도">${options(years.map(y=>[y,y+'년']),year)}</select>
       <select id="half" aria-label="기간">${options([[0,'연간'],[1,'상반기'],[2,'하반기']],half)}</select></div>`
     if(!rows.length)return top+empty('이 기간에 기록한 모임이 없습니다.',admin?'회차 관리에서 결과를 게시하세요.':'다른 기간을 선택해 주세요.')
     const names=list=>list.map(m=>esc(m.name)).join(', ')
@@ -460,6 +461,9 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
   }
   let reportPart='standings'
   function home(){
+    return annualLink+meetingHome()
+  }
+  function meetingHome(){
     const report=latestReport(book,today)
     if(!report&&!admin)return upcoming()+`<div class="actions">${button('회원 '+book.members.filter(m=>m.active).length+'명 보기','tab','회원','primary')}</div><h2>최근 모임 결과</h2><p>아직 게시된 경기 결과가 없습니다.</p>`
     if(!report)return heading('최근 모임')+empty('지난 모임 기록이 없습니다.','출석과 경기 결과를 저장하면 여기에 표시됩니다.')+button('모임 일정','tab','일정')

@@ -1,3 +1,4 @@
+import {annual2026} from './site/annual.js'
 import {createHash} from 'node:crypto'
 import {build} from 'esbuild'
 import {cpSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
@@ -19,3 +20,6 @@ async function bundle(admin){
 }
 await bundle(false)
 if(url)await bundle(true)
+
+const yearData=JSON.parse(readFileSync('site/annual-2026.json','utf8'))
+writeFileSync('dist/2026.html',annual2026(yearData,readFileSync('site/annual.css','utf8')))
