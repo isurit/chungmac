@@ -256,7 +256,8 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     const top=title=>heading(title,button('회차 목록','roundList'))+`<p>${fmt(selected)} · ${gameLabel(d.target)}</p>`
     if(planning==='roster'||n<2){
       return top('참석자 지정')+`<div class="line"><b id="rosterCount">${n}명 · ${gameCount(n)}경기</b>${button(n===members.length?'전체 해제':'전체 선택','roundAll')}</div>
-        <div class="roster">${members.map(m=>`<label class="check"><input type="checkbox" value="${m.id}" ${d.ids.includes(m.id)?'checked':''}><span>${esc(m.name)} <small>${m.division}부</small></span></label>`).join('')}</div>
+        <p>선택한 순서대로 대진표 번호가 매겨집니다.</p>
+        <div class="roster">${members.map(m=>`<label class="check"><input type="checkbox" value="${m.id}" ${d.ids.includes(m.id)?'checked':''}><span>${esc(m.name)} <small>${m.division}부</small></span><b class="roster-number">${d.ids.indexOf(m.id)+1||''}</b></label>`).join('')}</div>
         <div class="actions">${button('대진표 생성','roundGames','','primary')}${button('초안 삭제','roundDiscard','','danger')}</div>`
     }
     const list=fixtures(d),count=list.filter(g=>g.score).length
@@ -297,9 +298,13 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
   }
   function updateRoster(){
     const draft=drafts.get(selected)
-    const ids=[...panel.querySelectorAll('.roster input:checked')].map(el=>el.value)
+    const boxes=[...panel.querySelectorAll('.roster input')]
+    const ids=boxes.filter(el=>el.checked).map(el=>el.value)
     draft.ids=[...draft.ids.filter(id=>ids.includes(id)),...ids.filter(id=>!draft.ids.includes(id))]
-    panel.querySelector('[data-do=roundAll]').textContent=ids.length===panel.querySelectorAll('.roster input').length?'전체 해제':'전체 선택'
+    boxes.forEach(box=>{
+      box.closest('label').querySelector('.roster-number').textContent=draft.ids.indexOf(box.value)+1||''
+    })
+    panel.querySelector('[data-do=roundAll]').textContent=ids.length===boxes.length?'전체 해제':'전체 선택'
     $('rosterCount').textContent=ids.length+'명 · '+gameCount(ids.length)+'경기'
   }
   function bindGameBoard(){
