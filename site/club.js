@@ -2,7 +2,7 @@ import {parseResults,importDraft,scorePreview} from './transfer.js'
 import {announcement,draftFrom,fixtures,settle,withResult} from './rounds.js'
 import {latestReport} from './report.js'
 import {demoStore,demoPin} from './demo.js'
-import {duesList,duesFor,toggleDues,headToHead,retainedMatches,points,summary,validDay,validate} from './records.js'
+import {currentRates,duesList,duesFor,toggleDues,headToHead,retainedMatches,points,summary,validDay,validate} from './records.js'
 import {openStore} from './storage.js'
 
 export async function startClub({$,esc,notice,today,icons,table,cloud}){
@@ -32,8 +32,8 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
   const heading=(title,action='')=>`<div class="line"><h1>${title}</h1>${action}</div>`
   const empty=(title,body)=>`<div class="blank"><strong>${title}</strong><p>${body}</p></div>`
   const tools=()=>`<details><summary>배점과 통계 기준</summary>
-    <form id="rules">${number('attendance','출석 1회당 점수',book.rules.attendance)}${number('win','1승당 점수',book.rules.win)}${number('min','최고 승률 최소 경기 수',book.rules.min,1)}
-    ${primary('기준 저장')}</form><p>배점은 새 모임부터 적용합니다. 최소 경기 수는 모든 기간의 통계에 적용합니다.</p></details>`+(demo?'':`<details><summary>기록 백업 및 복원</summary><p>회원과 모임 기록, 배점을 포함합니다. 브라우저 데이터를 지우면 이 기기의 기록이 사라집니다.</p>
+    <form id="rules">${number('min','최고 승률 최소 경기 수',book.rules.min,1)}
+    ${primary('기준 저장')}</form><p>배점이 정해질 때까지 출석과 승리 포인트는 모두 0점입니다. 최소 경기 수는 모든 기간의 통계에 적용합니다.</p></details>`+(demo?'':`<details><summary>기록 백업 및 복원</summary><p>회원과 모임 기록, 배점을 포함합니다. 브라우저 데이터를 지우면 이 기기의 기록이 사라집니다.</p>
     ${button('백업 내려받기','backup')}<form id="restore"><label>백업 선택<input type="file" name="file" accept="application/json,.json" required></label>${primary('복원')}</form></details>`)
   function comparison(m){
     const pairs=sorted().filter(p=>p.id!==m.id).map(p=>({p,...headToHead(book.events,m.id,p.id)}))
@@ -217,7 +217,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       id:crypto.randomUUID(),name:data.day.replaceAll('-','').slice(2)+' · '+(i+1)+'번',active:false,division:6
     }))
     const ids=base?.ids.length?base.ids:guests.map(m=>m.id)
-    const {draft,changes}=importDraft(data,ids,base,book.rules)
+    const {draft,changes}=importDraft(data,ids,base,currentRates)
     if(changes&&!confirm('점수가 다른 '+changes+'경기를 복사한 결과로 바꿀까요?'))return
     drafts.set(data.day,{...draft,guests})
     goRound('games',data.day,true)
@@ -243,7 +243,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     if(planning==='new')return heading('회차 생성',button('취소','cancel'))+`<form id="newRound">
       <label>회차 날짜<input type="date" name="day" required value="${selected}"></label>
       <label>경기 방식<select name="target">${options([2,3].map(n=>[n,gameLabel(n)]),2)}</select></label>
-      <p>참석자끼리 한 번씩 경기합니다.<br>출석 ${book.rules.attendance}점 · 1승당 ${book.rules.win}점</p>
+      <p>참석자끼리 한 번씩 경기합니다.<br>배점이 정해질 때까지 포인트는 0점입니다.</p>
       ${primary('참석자 지정')}</form>`
     const d=drafts.get(selected),old=published(selected)
     if(!planning||(!d&&!old))return roundList()
@@ -283,7 +283,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     const pending=e.day>today
     return heading(done?'게시한 결과':'정산 확인',button('회차 목록','roundList'))+
       `<p>${fmt(e.day)} · ${rows.length}명 · ${e.matches?.length||0}경기</p>
-      <div class="personal"><div>출석<b>${e.attendance}P</b></div><div>1승당<b>${e.win}P</b></div><div>총 포인트<b>${issued}P</b></div></div>
+      <div class="personal"><div>출석<b>${currentRates.attendance}P</b></div><div>1승당<b>${currentRates.win}P</b></div><div>총 포인트<b>${issued}P</b></div></div>
       <h2>순위표</h2>${scores}<h2>이벤트 어워드</h2>
       ${awards.map(a=>`<p><b>${a.title}</b> · ${a.names.map(esc).join(', ')}<br><small>${esc(a.note)}</small></p>`).join('')||'<p>해당하는 기록이 없습니다.</p>'}`+
       (done?`<h2>밴드 공지</h2><textarea readonly id="band" aria-label="밴드 공지">${esc(announcement(report))}</textarea>
@@ -383,7 +383,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     }
     if(action==='roundPreview')goRound('preview',selected)
     if(action==='roundPublish'&&selected<=today){
-      if(published(selected)&&!confirm('기존 결과를 수정하고 포인트와 전적을 다시 계산할까요?'))return
+      if(published(selected)&&!confirm('기존 결과를 수정하고 전적을 다시 계산할까요?'))return
       const result=settle(d)
       book=await storage.write(withResult(includeGuests(d),result),book.rev)
       drafts.delete(selected)
@@ -472,7 +472,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     const podium=table(['순위','회원',...resultColumns(),...(complete?['득실']:[]),admin?'획득 P':'포인트'],
       rows.map(r=>[r.rank===1?'<span class="winner">1</span>':r.rank??'–',esc(r.name),...resultCells(r),...(complete?[diff(r.d)]:[]),num(r.gain)]))
     const ledger=table(['순위','회원','참석',admin?'이번 모임':'이번',admin?'누적 P':'누적'],
-      cumulative.map(r=>[r.rank,esc(r.name),r.count+'회',r.gain?'+'+num(r.gain):'–',num(r.total)]))
+      cumulative.map(r=>[r.rank,esc(r.name),r.count+'회',num(r.gain),num(r.total)]))
     if(!admin){
       const parts=[['standings','순위표'],['balances','전체 포인트'],['awards','수상자']]
       const choices=parts.map(([id,label])=>`<button type="button" data-do="report" data-id="${id}" aria-pressed="${reportPart===id}">${label}</button>`).join('')
@@ -490,7 +490,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     }
     return `<article class="report">
       <h1>${m}월 ${d}일 (${weekday}) 모임</h1>
-      <p>${rows.length}명 참석${complete?' · '+(rows.length*(rows.length-1)/2)+'경기':''} · 총 ${num(issued)}P 지급</p>
+      <p>${rows.length}명 참석${complete?' · '+(rows.length*(rows.length-1)/2)+'경기':''} · 총 ${num(issued)}P</p>
       <div class="jump">${button('순위표','jump','standings')}${button('전체 포인트','jump','balances')}${button('어워드','jump','awards')}</div>
       <section id="standings"><div class="line"><h2>순위표</h2></div>
         ${podium}
@@ -803,7 +803,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       if(form.id==='newRound'){
         if(!validDay(v.day)||!['2','3'].includes(v.target))return notice('날짜와 경기 방식을 확인하세요.',true)
         if(drafts.has(v.day)||published(v.day))return notice('같은 날짜의 회차가 있습니다. 회차 관리에서 기존 회차를 열어 주세요.',true)
-        drafts.set(v.day,{day:v.day,target:+v.target,ids:[],scores:{},attendance:book.rules.attendance,win:book.rules.win})
+        drafts.set(v.day,{day:v.day,target:+v.target,ids:[],scores:{},...currentRates})
         goRound('roster',v.day,true);return
       }
       if(form.id==='plan'){
@@ -825,7 +825,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
           else data.members=data.members.map(p=>p.id===edit?{...p,...m}:p)
         })
       }else if(form.id==='rules'){
-        await save(data=>{data.rules={attendance:+v.attendance,win:+v.win,min:+v.min}})
+        await save(data=>{data.rules.min=+v.min})
       }else if(form.id==='restore'){
         const data=validate(JSON.parse(await v.file.text()))
         if(confirm('현재 회원과 모임 기록을 백업의 회원 '+data.members.length+'명, 모임 '+data.events.length+'회로 교체할까요?')){

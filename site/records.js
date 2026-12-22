@@ -1,4 +1,6 @@
-export const emptyBook=()=>({version:1,rev:0,members:[],events:[],plans:[],rules:{attendance:10,win:1,min:1}})
+// Keep historical rates in the ledger until the club decides its points policy.
+export const currentRates=Object.freeze({attendance:0,win:0})
+export const emptyBook=()=>({version:1,rev:0,members:[],events:[],plans:[],rules:{...currentRates,min:1}})
 export function validDay(day){
   return typeof day==='string'&&/^\d{4}-\d\d-\d\d$/.test(day)&&Number.isFinite(Date.parse(day))&&new Date(day).toISOString().slice(0,10)===day
 }
@@ -49,7 +51,7 @@ export function validate(book){
   }
   return book
 }
-export const points=(event,row)=>event.attendance+row.w*event.win
+export const points=(_event,row)=>currentRates.attendance+row.w*currentRates.win
 export function summary(book,year,half,min=book.rules.min){
   const events=book.events.filter(e=>e.day.slice(0,4)===String(year)&&(!half||(e.day.slice(5,7)<='06'?1:2)===half))
   const totals=new Map(book.members.map(m=>[m.id,{...m,count:0,w:0,l:0,points:0}]))

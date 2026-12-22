@@ -27,5 +27,5 @@ grant select, update(data,rev) on public.club_book to authenticated;
 create policy owner_read on public.club_book for select to authenticated using ((select cm_private.is_owner()));
 create policy owner_write on public.club_book for update to authenticated
   using ((select cm_private.is_owner())) with check ((select cm_private.is_owner()));
-insert into public.club_book(id,data) values (1,'{"version":1,"members":[],"events":[],"plans":[],"rules":{"attendance":10,"win":1,"min":1}}');
+insert into public.club_book(id,data) values (1,'{"version":1,"members":[],"events":[],"plans":[],"rules":{"attendance":0,"win":0,"min":1}}');
 commit;

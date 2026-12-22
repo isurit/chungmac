@@ -37,7 +37,7 @@ export function withResult(book,event){
 export function announcement(report){
   const {day,rows,awards,cumulative,issued}=report
   return ['[청맥] '+day+' 경기 결과',rows.length+'명 참석 · '+rows.reduce((total,r)=>total+r.w,0)+'경기 · 총 '+issued+'P',
-    '', '🏓 순위표',...rows.map(r=>r.rank+'위 '+r.name+'  '+r.w+'승 '+r.l+'패  +'+r.gain+'P'),
+    '', '🏓 순위표',...rows.map(r=>r.rank+'위 '+r.name+'  '+r.w+'승 '+r.l+'패  '+r.gain+'P'),
     '', '🏆 이벤트 어워드',...awards.map(a=>a.title+' · '+a.names.join(', ')+' ('+a.note+')'),
     '', '누적 포인트',...cumulative.map(r=>r.rank+'위 '+r.name+'  '+r.total+'P')].join('\n')
 }

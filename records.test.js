@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {summary,emptyBook,validate,points} from './site/records.js'
-test('half-year boundaries, tied leaders, minimum, historic awards and invalid imports',()=>{
+test('half-year boundaries, tied leaders, minimum, paused points and invalid imports',()=>{
   const b=emptyBook()
   const [a,c]=[crypto.randomUUID(),crypto.randomUUID()]
   b.members=[a,c].map((id,i)=>({id,name:'선수'+i,active:!i,division:6}))
@@ -12,11 +12,11 @@ test('half-year boundaries, tied leaders, minimum, historic awards and invalid i
   const r=summary(b,2026,2)
   assert.equal(r.attendance.length,2)
   assert.equal(r.best.length,2)
-  assert.equal(r.rows[0].points,18)
+  assert.equal(r.rows[0].points,0)
   assert.equal(summary(b,2026,2,5).best[0].id,a)
   assert.equal(summary(b,2026,2,9).best.length,0)
   entries[0].w=0;entries[0].l=0
-  assert.equal(points(b.events[0],entries[0]),5)
+  assert.equal(points(b.events[0],entries[0]),0)
   assert.equal(summary(b,2026,2).best.length,1)
   b.events.push(b.events[0])
   assert.throws(()=>validate(b))
@@ -79,7 +79,7 @@ test('plans start empty and support independent weekdays in the same month',()=>
   assert.throws(()=>validate(book))
 })
 
-test('home shows latest past results, all members, historical points and verified awards',async()=>{
+test('home shows latest past results, all members, zero points and verified awards',async()=>{
   const {latestReport}=await import('./site/report.js')
   const {demoStore}=await import('./site/demo.js')
   const b=demoStore('2026-12-21').read()
@@ -89,7 +89,10 @@ test('home shows latest past results, all members, historical points and verifie
   assert.equal(r.day,'2026-12-19')
   assert.equal(r.rows.length,9)
   assert.equal(r.cumulative.length,12)
-  assert.equal(r.issued,126)
+  assert.equal(r.issued,0)
+  assert(r.cumulative.every(p=>p.total===0&&p.gain===0))
+  assert.deepEqual(emptyBook().rules,{attendance:0,win:0,min:1})
+  assert.equal(b.events.at(-1).attendance,10)
   assert.deepEqual(r.rows.map(p=>p.rank),[1,2,3,4,5,6,7,8,9])
   assert.deepEqual(r.awards.map(a=>a.title),['1위를 이겨라','완승왕','접전왕'])
   for(const player of r.cumulative){

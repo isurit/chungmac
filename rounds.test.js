@@ -20,9 +20,9 @@ for(const target of [2,3])test('round robin to post and correction, first to '+t
   assert.equal(data.events.length,11)
   assert.deepEqual(settle(draftFrom(event)),event)
   const report=latestReport(data,day)
-  assert.equal(report.issued,60)
+  assert.equal(report.issued,0)
   assert.equal(report.complete,true)
-  assert.match(announcement(report),/총 60P/)
+  assert.match(announcement(report),/총 0P/)
   assert(report.awards.some(a=>a.note.startsWith(target+':'+(target-1))))
   const {left,right,key}=games[0]
   const first=headToHead(data.events,left,right).games[0]
@@ -32,7 +32,8 @@ for(const target of [2,3])test('round robin to post and correction, first to '+t
   assert.equal(corrected.events.length,11)
   assert.equal(headToHead(corrected.events,left,right).games[0].won,true)
   const points=b=>summary(b,2026,2).rows.find(r=>r.id===left).points
-  assert.equal(points(corrected),points(data)+1)
+  assert.equal(points(corrected),0)
+  assert.equal(points(data),0)
   draft.scores[key]=[target,target]
   assert.throws(()=>settle(draft))
 })
