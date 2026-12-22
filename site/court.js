@@ -15,9 +15,11 @@ export const burst=`<svg aria-hidden="true" class="celebrate" viewBox="0 0 48 32
   <path stroke="#ef563b" d="m28 12 3-5m-4 20 5 2"/>
   <path stroke="#1cbca8" d="m37 14 5-3m-27 17-3 2"/>
 </svg>`
-export const mark=`<svg aria-hidden="true" class="club-mark" viewBox="0 0 44 36">
-  <path fill="currentColor" d="M0 12 29 1Q17 10 25 22L2 34l13-14L0 24l13-10Z"/>
-  <circle cx="33" cy="12" r="10" fill="#ff4c36"/><path fill="#fff" d="M26 12q2-8 9-7-6 2-9 7Z"/></svg>`
+export const mark=`<svg aria-hidden="true" class="club-mark" viewBox="0 0 40 40">
+  <path fill="#0bb79e" d="M12 8C12 3 16 1 21 1h7c0 5-4 7-9 7Z"/>
+  <path fill="currentColor" d="M3 11h34a7 7 0 0 1-7 7h-6C21 28 13 36 2 38v-5c0-2 1-3 3-4 5-2 9-6 11-11H3Z"/>
+  <path fill="currentColor" d="M25 21c3 5 7 8 13 10v7c-7-1-13-5-17-10Z"/>
+  </svg>`
 
 export function place(rank){
   if(!rank||rank>3)return rank??'–'
