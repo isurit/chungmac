@@ -22,6 +22,7 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
+          SHOW_ANNUAL_TAB: ${{ vars.SHOW_ANNUAL_TAB }}
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
       - uses: actions/upload-pages-artifact@v4

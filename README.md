@@ -47,3 +47,7 @@ GitHub Actions에 SUPABASE_URL과 SUPABASE_PUBLISHABLE_KEY를 모두 지정한�
 ## 개발
 
 Node.js 24에서 npm ci, npm test, npm run build 순서로 실행한다. 테스트는 메모리에서 실행하는 PostgreSQL로 권한과 경기 처리 규칙을 검증한다.
+
+### 결산 탭
+
+결산 기간에는 회원과 관리자 화면의 통계 옆에 결산 탭을 표시한다. GitHub 저장소의 Actions 변수 `SHOW_ANNUAL_TAB`을 `false`로 바꾸고 청맥 홈페이지 워크플로를 다시 실행하면 두 화면에서 탭이 사라진다. 다시 표시하려면 값을 `true`로 바꾸고 재배포한다. 기본값은 표시다. 탭을 숨겨도 기존 결산 페이지 주소는 유지된다.
