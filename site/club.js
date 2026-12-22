@@ -431,21 +431,24 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
   let profile='',opponent=''
   let planning=''
   function upcoming(){
-    const plans=(book.plans||[]).filter(p=>p.day>=today&&!book.events.some(e=>e.day===p.day))
+    const plans=(book.plans||[]).filter(p=>(admin||p.day>=today)&&!book.events.some(e=>e.day===p.day))
       .sort((a,b)=>a.day.localeCompare(b.day))
     const title=heading('모임 일정',admin?button('＋ 일정 추가','plan','new','primary'):'')
-    if(!plans.length)return title+'<p>예정된 모임이 없습니다.</p>'
-    return title+plans.map(p=>{
+    const future=plans.filter(p=>p.day>=today)
+    const past=plans.filter(p=>p.day<today).reverse()
+    const rows=list=>list.map(p=>{
       const weekday='일월화수목금토'[new Date(p.day).getUTCDay()]
       return `<div class="row line plan"><span><b>${esc(p.title||'청맥 모임')}</b>
         <small>${fmt(p.day)} (${weekday}) ${p.time}</small></span>
         ${admin?button('수정','plan',p.day)+button(drafts.has(p.day)?'이어하기':'회차 생성','visit',p.day):''}</div>`
     }).join('')
+    return title+(future.length?rows(future):'<p>예정된 모임이 없습니다.</p>')+
+      (past.length?heading('지난 모임')+rows(past):'')
   }
   function planForm(){
     const plan=book.plans?.find(p=>p.day===planning)
     return heading(plan?'일정 수정':'일정 추가',button('취소','plan'))+
-      `<form id="plan"><label>모임 날짜<input type="date" name="day" min="${today}" value="${plan?.day||''}" required></label>
+      `<form id="plan"><label>모임 날짜<input type="date" name="day" value="${plan?.day||''}" required></label>
         <label>시작 시간 (선택)<input type="time" name="time" value="${plan?.time||''}"></label>
         <label>모임 이름 (선택)<input name="title" maxlength="40" placeholder="청맥 모임" value="${esc(plan?.title||'')}"></label>
         ${primary('일정 저장')}</form>`+(plan?button('일정 삭제','deletePlan',plan.day,'danger'):'')
@@ -799,7 +802,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
         goRound('roster',v.day,true);return
       }
       if(form.id==='plan'){
-        if(!validDay(v.day)||v.day<today)return notice('오늘 이후의 날짜를 선택하세요.',true)
+        if(!validDay(v.day))return notice('올바른 모임 날짜를 선택해 주세요.',true)
         if(book.events.some(e=>e.day===v.day)||book.plans?.some(p=>p.day===v.day&&p.day!==planning)){
           return notice('이 날짜에는 이미 일정이나 출석 기록이 있습니다.',true)
         }
