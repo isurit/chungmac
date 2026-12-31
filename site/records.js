@@ -1,3 +1,4 @@
+import {categories,periods} from './cash.js'
 // Keep historical rates in the ledger until the club decides its points policy.
 export const currentRates=Object.freeze({attendance:0,win:0})
 export const emptyBook=()=>({version:1,rev:0,members:[],events:[],plans:[],rules:{...currentRates,min:1}})
@@ -48,6 +49,27 @@ export function validate(book){
         check(winner!==loser&&seen.has(winner)&&seen.has(loser)&&int(loserSets,0,(e.target??2)-1))
         check(--remaining.get(winner).w>=0&&--remaining.get(loser).l>=0)
       }
+    }
+  }
+  const cash=book.cash===undefined?[]:book.cash
+  check(Array.isArray(cash))
+  const linked=new Set(),transactions=new Set()
+  let opening=false
+  for(const r of cash){
+    check(typeof r.id==='string'&&/^[a-f0-9-]{36}$/.test(r.id)&&!transactions.has(r.id))
+    transactions.add(r.id)
+    check(validDay(r.day)&&+r.day.slice(0,4)>=1000&&int(r.amount,1,9999999999))
+    check(Object.hasOwn(categories,r.kind)&&categories[r.kind].includes(r.category))
+    check(typeof r.memo==='string'&&r.memo.length<=80)
+    if(r.kind==='opening'){check(!opening);opening=true}
+    if(r.member){
+      const m=book.members.find(m=>m.id===r.member)
+      const year=+r.day.slice(0,4)
+      check(m&&!m.guest&&r.category==='회비'&&Object.hasOwn(periods,r.period))
+      const paid=duesFor(m,year)
+      const key=[m.id,year,r.period].join('/')
+      check(!linked.has(key)&&paid[r.period]&&paid.annual===(r.period==='annual'))
+      linked.add(key)
     }
   }
   return book
@@ -128,4 +150,23 @@ export function duesList(members,year,status,query=''){
   const list=rows.filter(r=>filters[status](r)&&r.member.name.toLowerCase().includes(search))
   list.sort((a,b)=>(a.first+a.second)-(b.first+b.second)||a.member.name.localeCompare(b.member.name,'ko'))
   return {counts,list}
+}
+
+// Modify a cloned book so that the payment flag and transaction commit together.
+export function changeCash(book,id,next){
+  const rows=book.cash??=[]
+  const old=rows.find(r=>r.id===id)
+  const update=(r,remove)=>{
+    if(!r?.member)return
+    const m=book.members.find(m=>m.id===r.member)
+    const year=+r.day.slice(0,4)
+    const paid=duesFor(m,year)
+    if(!remove&&(r.period==='annual'?paid.first||paid.second:paid[r.period]))throw Error('paid')
+    toggleDues(m,year,r.period)
+  }
+  update(old,true)
+  update(next,false)
+  if(old)rows.splice(rows.indexOf(old),1)
+  if(next)rows.unshift(next)
+  validate(book)
 }

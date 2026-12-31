@@ -1,10 +1,11 @@
+import {cashView,categories,won} from './cash.js'
 import {annualLabels} from './annual.js'
 import {burst,emblem,place,symbol} from './court.js'
 import {parseResults,importDraft,scorePreview} from './transfer.js'
 import {announcement,draftFrom,fixtures,settle,withResult} from './rounds.js'
 import {latestReport} from './report.js'
 import {demoStore,demoPin} from './demo.js'
-import {currentRates,duesList,duesFor,toggleDues,headToHead,retainedMatches,points,summary,validDay,validate} from './records.js'
+import {changeCash,currentRates,duesList,duesFor,toggleDues,headToHead,retainedMatches,points,summary,validDay,validate} from './records.js'
 import {openStore} from './storage.js'
 
 export async function startClub({$,esc,notice,today,icons,table,cloud}){
@@ -78,14 +79,18 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     }))
   }
   const currentYear=Number(today.slice(0,4))
-  let duesYear=currentYear
+  let duesYear=currentYear,cashMode=false,cashEditor=''
+  const cashRows=()=>book.cash||[]
+  const linkedCash=id=>cashRows().some(r=>r.member===id)
   const duesLabels={none:'미납',first:'상반기 납부',second:'하반기 납부',both:'분납 완료',annual:'연납 완료'}
   const duesFilters={unpaid:'미납 전체',first:'상반기 미납',second:'하반기 미납',none:'전액 미납',partial:'한 반기 납부',full:'완납',annual:'연납',all:'전체 회원'}
   const duesDetails={...duesLabels,first:'하반기 미납',second:'상반기 미납',none:'전액 미납'}
   function duesView(){
-    return heading('회비 관리')+
-      `<div class="line dues-year">${button('이전 연도','duesYear','-1')}<b>${duesYear}년</b>${button('다음 연도','duesYear','1')}</div>
-      <div class="line dues-summary"><select id="duesScope" aria-label="회원 범위"><option value="active">활동 회원</option><option value="all">휴면 포함</option></select>
+    const top=heading('회비 관리')+
+      `<div class="cash-actions">${button('회원별 납부','duesMode','members',cashMode?'':'primary')}${button('입출금 장부','duesMode','cash',cashMode?'primary':'')}</div>`+
+      `<div class="line dues-year">${button('이전 연도','duesYear','-1')}<b>${duesYear}년</b>${button('다음 연도','duesYear','1')}</div>`
+    if(cashMode)return top+cashView({rows:cashRows(),year:duesYear,today,editor:cashEditor,members:sorted(),esc,button,options})
+    return top+`<div class="line dues-summary"><select id="duesScope" aria-label="회원 범위"><option value="active">활동 회원</option><option value="all">휴면 포함</option></select>
       <div><b id="duesCounts"></b><small id="duesFull"></small></div></div>
       <div id="quickDues" role="group" aria-label="미납자 바로 보기">${['first','second','none'].map(key=>button(duesFilters[key]+'<b></b>','duesFilter',key)).join('')}</div>
       <div class="filters"><input id="duesSearch" type="search" placeholder="이름 검색" aria-label="이름 검색">
@@ -576,7 +581,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       if($(id))controls[id]=$(id).value
     }
     return {tab,reportPart,annualPart,profile,edit,login,planning,selected,year,half,sort,filter,player,opponent,
-      duesYear,controls,scroll:window.scrollY}
+      duesYear,cashMode,cashEditor,controls,scroll:window.scrollY}
   }
   function remember(){frames[cursor]=snapshot()}
   function key(view){
@@ -594,7 +599,8 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     remember()
   }
   function restore(view){
-    ;({tab,reportPart,annualPart,profile,edit,login,planning,selected,year,half,sort,filter,player,opponent,duesYear}=view)
+    ;({tab,reportPart,annualPart,profile,edit,login,planning,selected,year,half,sort,filter,player,opponent,duesYear,cashMode,cashEditor}=view)
+    if(cashEditor&&!Object.hasOwn(categories,cashEditor)&&!cashRows().some(r=>r.id===cashEditor))cashEditor=''
     if(!admin){edit='';planning='';filter='전체';if(!visibleTabs().includes(tab))tab='홈'}
     if(admin)login=false
     if(edit&&edit!=='new'&&!book.members.some(m=>m.id===edit))edit=''
@@ -668,7 +674,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     busy=true
     panel.inert=nav.inert=true
     try{await fn()}catch(e){
-      notice(e.message==='conflict'?'다른 기기나 탭에서 먼저 저장했습니다. 새로고침 후 다시 입력하세요.':
+      notice(e.message==='paid'?'이미 납부한 기간입니다. 회원별 납부 현황을 확인하세요.':e.message==='conflict'?'다른 기기나 탭에서 먼저 저장했습니다. 새로고침 후 다시 입력하세요.':
         e.name==='QuotaExceededError'?'저장 공간이 부족합니다. 기록을 백업하고 공간을 확보하세요.':
         e.message==='invalid'||e.name==='SyntaxError'?'데이터 형식이 올바르지 않습니다. 입력값이나 백업을 확인하세요.':
         '처리하지 못했습니다. 입력값과 브라우저 저장 공간을 확인하세요.',true)
@@ -700,6 +706,20 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     if(action==='cancel'||action==='exitLogin'||(!id&&(action==='profile'||action==='plan'))){
       closeChild();return
     }
+    if(tab==='회비'&&action==='duesMode'){
+      if(!warn())return
+      cashMode=id==='cash';cashEditor='';reset(true);return
+    }
+    if(tab==='회비'&&cashMode&&action==='cashEdit'){
+      if(!warn())return
+      cashEditor=id;reset(true)
+      return
+    }
+    if(tab==='회비'&&cashMode&&action==='cashDelete'){
+      const old=cashRows().find(r=>r.id===id)
+      if(!old||!confirm(old.category+' '+won(old.amount)+' 기록을 삭제할까요?'+(old.member?' 연결한 회비 납부도 취소됩니다.':'')))return
+      return saveCash(id,null)
+    }
     if(action==='duesFilter'&&tab==='회비'){
       $('duesStatus').value=$('duesStatus').value===id?'unpaid':id
       duesRows();return
@@ -720,7 +740,9 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     if(action==='duesYear'){
       const target=duesYear+Number(id)
       if(target<1000||target>9999)return
+      if(!warn())return
       duesYear=target
+      if(cashMode){cashEditor='';reset(true);return}
       document.querySelector('.dues-year b').textContent=duesYear+'년'
       $('duesFeedback').textContent=''
       duesRows();return
@@ -729,6 +751,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       const data=structuredClone(book)
       const member=data.members.find(m=>m.id===id)
       if(!member||member.guest)return
+      if(cashRows().some(r=>r.member===id&&+r.day.slice(0,4)===duesYear&&(r.period===period||period==='annual'||r.period==='annual')))return notice('장부에 연결한 납부입니다. 입출금 장부에서 수정하세요.',true)
       if(period==='annual'&&duesFor(member,duesYear).annual&&!confirm(member.name+' 회원의 연납을 취소하고 두 반기를 모두 미납으로 바꿀까요?'))return
       const state=toggleDues(member,duesYear,period)
       book=await storage.write(data,book.rev)
@@ -757,7 +780,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       if(id==='결산')annualPart='points'
       if(id==='회비'){
         if(tab==='회비')return
-        duesYear=currentYear
+        cashMode=false;cashEditor='';duesYear=currentYear
       }
       if(id==='회차')return goRound()
       if(id===tab&&(profile||edit||planning)&&cursor&&frames[cursor-1].tab===id){
@@ -769,6 +792,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       edit=id;reset()
       if(edit)$('person').elements.namedItem('name').focus()
     }else if(action==='delete'){
+      if(linkedCash(id))return notice('회비 입금 내역이 있는 회원입니다. 기록을 보존하려면 휴면으로 바꾸세요.',true)
       if([...drafts.values()].some(d=>d.ids.includes(id)))return notice('진행 중인 회차에서 참석자를 먼저 제외하세요.',true)
       const m=book.members.find(m=>m.id===id)
       if(book.events.some(e=>e.entries.some(r=>r.id===id))){
@@ -800,7 +824,24 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     if(el&&!busy)remember()
     if(el)perform(()=>handle(el.dataset.do,el.dataset.id,el.dataset.period))
   })
+  async function saveCash(id,next){
+    const data=structuredClone(book)
+    changeCash(data,id,next)
+    book=await storage.write(data,book.rev)
+    cashEditor=''
+    reset(true);savedNotice()
+  }
   panel.addEventListener('input',e=>{
+    if(admin&&e.target.form?.id==='cashForm'&&e.target.name==='amount'){
+      const field=e.target
+      const raw=field.value.replaceAll(',','')
+      if(/^\d{1,10}$/.test(raw)){
+        const before=field.value.slice(0,field.selectionStart).replaceAll(',','').length
+        field.value=Number(raw).toLocaleString('ko-KR')
+        const pos=field.value.length-(raw.length-before)-Math.floor((raw.length-before)/3)
+        field.setSelectionRange(Math.max(0,pos),Math.max(0,pos))
+      }
+    }
     if(admin&&['transferText','transferDay'].includes(e.target.id)){dirty=!!e.target.value;previewTransfer();return}
     if(admin&&e.target.id==='duesSearch')return duesRows()
     if(e.target.id==='query')return people()
@@ -808,6 +849,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
 
   })
   panel.addEventListener('change',e=>{
+    if(admin&&e.target.form?.id==='cashForm'&&e.target.name==='category'&&$('cashDues'))$('cashDues').hidden=e.target.value!=='회비'
     const {id,value}=e.target
     if(admin&&tab==='회차'&&e.target.matches('.roster input'))return updateRoster()
     if(admin&&['duesScope','duesStatus'].includes(id))return duesRows()
@@ -839,6 +881,18 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
         return
       }
       if(!admin||demo&&['restore','upload'].includes(form.id))return
+      if(form.id==='cashForm'&&tab==='회비'&&cashMode){
+        const old=cashRows().find(r=>r.id===cashEditor)
+        const kind=old?.kind||cashEditor
+        const amount=Number(v.amount.replaceAll(',',''))
+        if(!Number.isInteger(amount)||amount<1||amount>9999999999)return notice('금액은 1원부터 9,999,999,999원까지 입력하세요.',true)
+        if(!validDay(v.day)||+v.day.slice(0,4)!==duesYear)return notice('선택한 연도의 거래일을 입력하세요.',true)
+        const next={id:old?.id||crypto.randomUUID(),day:v.day,kind,amount,category:v.category||categories[kind][0],memo:v.memo.trim()}
+        if(next.category==='회비'&&v.member){next.member=v.member;next.period=v.period}
+        if(old?.member&&(old.member!==next.member||old.period!==next.period)&&!confirm('기존에 연결한 회비 납부를 취소하고 수정할까요?'))return
+        if(cashRows().some(r=>r.id!==next.id&&r.day===next.day&&r.category===next.category&&r.amount===amount&&r.member===next.member&&r.memo===next.memo)&&!confirm('같은 날짜에 비슷한 거래가 있습니다. 한 건 더 저장할까요?'))return
+        return saveCash(next.id,next)
+      }
       if(form.id==='transfer')return applyTransfer()
       if(form.id==='newRound'){
         if(!validDay(v.day)||!['2','3'].includes(v.target))return notice('날짜와 경기 방식을 확인하세요.',true)
@@ -858,6 +912,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       }else if(form.id==='person'){
         const name=v.name.trim()
         if(!name||book.members.some(m=>m.id!==edit&&m.name.toLowerCase()===name.toLowerCase()))return notice('이름을 입력하고 동명이인은 구분해 주세요.',true)
+        if(v.kind==='게스트'&&linkedCash(edit))return notice('회비 입금과 연결된 회원은 게스트로 바꿀 수 없습니다.',true)
         const m={id:edit==='new'?crypto.randomUUID():edit,name,division:+v.division,active:v.kind!=='휴면',guest:v.kind==='게스트'}
         filter='전체'
         await save(data=>{
@@ -868,8 +923,8 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
         await save(data=>{data.rules.min=+v.min})
       }else if(form.id==='restore'){
         const data=validate(JSON.parse(await v.file.text()))
-        if(confirm('현재 회원과 모임 기록을 백업의 회원 '+data.members.length+'명, 모임 '+data.events.length+'회로 교체할까요?')){
-          await save(d=>{d.members=data.members;d.events=data.events;d.plans=data.plans||[];d.rules=data.rules})
+        if(confirm('현재 입출금 장부와 회원·모임 기록을 백업 내용으로 교체합니다. 회원 '+data.members.length+'명, 모임 '+data.events.length+'회가 있습니다. 복원할까요?')){
+          await save(d=>{d.members=data.members;d.events=data.events;d.plans=data.plans||[];d.rules=data.rules;d.cash=data.cash||[]})
         }
       }
     })

@@ -47,6 +47,7 @@ test('public projection excludes private fields, future results and writes',asyn
   await db.exec(readFileSync('public-report.sql','utf8'))
   data.members[0].guest=true
   data.members[0].paidYears=[2019]
+  data.cash=[{memo:'secret',amount:1234567}]
   await db.query('update public.club_book set data=$1',[JSON.stringify(data)])
   await db.exec('set role anon')
   const view=(await db.query('select * from public.club_report')).rows[0]
@@ -54,7 +55,7 @@ test('public projection excludes private fields, future results and writes',asyn
   assert.equal(view.members[0].guest,true)
   assert.equal(view.members.length,data.members.length)
   assert.equal(view.events.length,data.events.length-1)
-  assert.doesNotMatch(JSON.stringify(view),/secret|privateNote|paidYears|dues|9999-12/)
+  assert.doesNotMatch(JSON.stringify(view),/secret|cash|privateNote|paidYears|dues|9999-12/)
   assert.deepEqual(view.events[0].entries.map(e=>e.id),data.events[0].entries.map(e=>e.id))
   await assert.rejects(db.query('select * from public.club_book'),/permission denied/)
   await assert.rejects(db.query('delete from public.club_report'),/permission denied/)

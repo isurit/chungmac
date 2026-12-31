@@ -95,8 +95,8 @@ export async function liveStore({$,notice}){
   return {
     logout,read:()=>decode(data),
     async write(book,rev){
-      const {members,events,plans=[],rules,version}=validate(book)
-      const result=await db.from('club_book').update({data:{members,events,plans,rules,version},rev:rev+1})
+      const {members,events,plans=[],cash=[],rules,version}=validate(book)
+      const result=await db.from('club_book').update({data:{members,events,plans,cash,rules,version},rev:rev+1})
         .eq('id',1).eq('rev',rev).select('data,rev').maybeSingle()
       if(result.error)throw result.error
       if(!result.data)throw Error('conflict')
