@@ -153,7 +153,10 @@ test('guest plays and retains history but is omitted from dues and member point 
   b.members=[guest,member]
   b.events=[{day:'2026-12-19',attendance:0,win:0,entries:[{id:guest.id,w:1,l:0},{id:member.id,w:0,l:1}],matches:[{winner:guest.id,loser:member.id,loserSets:0}]}]
   const report=latestReport(validate(b),'2026-12-22')
-  assert.equal(report.rows[0].guest,true)
+  assert.deepEqual(report.rows.map(r=>[r.id,r.rank,r.w,r.l]),[[member.id,1,0,1]])
+  assert.equal(report.attendance,'2명 참석 (게스트 1명 포함)')
+  assert.equal(report.matches,1)
+  assert.equal(report.complete,true)
   assert.deepEqual(report.cumulative.map(r=>r.id),[member.id])
   assert.equal(duesList(b.members,2026,'unpaid').counts.all,1)
   guest.guest=false

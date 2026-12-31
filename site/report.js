@@ -31,19 +31,23 @@ export function latestReport(book,today){
   }
   const n=players.length
   const complete=n>1&&Object.keys(scores).length===n*(n-1)/2&&players.every(p=>p.w+p.l===n-1)
-  const ordered=complete?ranking({players,scores}).map((r,i)=>({...r,rank:i+1})):
-    place(players.filter(p=>p.w+p.l).sort((a,b)=>b.w-a.w||a.l-b.l),(a,b)=>a.w===b.w&&a.l===b.l)
-  const rows=[...ordered,...players.filter(p=>!p.w&&!p.l)]
+  // Score the full field first so guest matches still count toward wins and tie-breaks.
+  const ordered=complete?ranking({players,scores}):
+    players.filter(p=>p.w+p.l).sort((a,b)=>b.w-a.w||a.l-b.l)
+  const ranked=place(ordered.filter(p=>!p.guest),(a,b)=>!complete&&a.w===b.w&&a.l===b.l)
+  const rows=[...ranked,...players.filter(p=>!p.guest&&!p.w&&!p.l)]
+  const matches=players.reduce((sum,p)=>sum+p.w,0)
+  const attendance=n+'명 참석'+(n>rows.length?' (게스트 '+(n-rows.length)+'명 포함)':'')
   const awards=[]
   if(complete){
-    const challengers=latest.matches.filter(m=>m.loser===rows[0].id).map(m=>totals.get(m.winner).name)
+    const challengers=latest.matches.filter(m=>m.loser===rows[0]?.id).map(m=>totals.get(m.winner).name)
     if(challengers.length)awards.push({title:'1위를 이겨라',names:challengers,note:rows[0].name+' 상대 승리'})
     for(const [sets,title,note] of [[0,'완승왕',target+':0'],[target-1,'접전왕',target+':'+(target-1)]]){
       const wins=new Map()
       for(const match of latest.matches)if(match.loserSets===sets)wins.set(match.winner,(wins.get(match.winner)||0)+1)
       const max=Math.max(0,...wins.values())
-      if(max)awards.push({title,names:rows.filter(p=>wins.get(p.id)===max).map(p=>p.name),note:note+' 승리 '+max+'회'})
+      if(max)awards.push({title,names:ordered.filter(p=>wins.get(p.id)===max).map(p=>p.name),note:note+' 승리 '+max+'회'})
     }
   }
-  return {day:latest.day,rows,cumulative,complete,awards,issued:rows.reduce((s,r)=>s+r.gain,0)}
+  return {day:latest.day,attendance,matches,rows,cumulative,complete,awards,issued:rows.reduce((s,r)=>s+r.gain,0)}
 }

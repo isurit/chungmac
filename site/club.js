@@ -360,7 +360,8 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     const {entries}=scored(d)
     for(const r of entries){
       if($('auto-'+r.id))$('auto-'+r.id).textContent='기본 '+(r.award-r.extra)+'P · 합계 '+r.award+'P'
-      $('gain-'+r.id).textContent=r.award
+      const cell=$('gain-'+r.id)
+      if(cell)cell.textContent=r.award
     }
     $('issued').textContent=formatP(entries.reduce((sum,r)=>sum+r.award,0))
   }
@@ -370,7 +371,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     const scores=table(['순위','회원','승','패','득실','획득 P'],rows.map(r=>[r.rank??'–',scoreName(r),r.w,r.l,r.d??'–',`<span id="gain-${r.id}">${r.gain}</span>`]))
     const pending=e.day>today
     return heading(done?'게시한 결과':'정산 확인',button('회차 목록','roundList'))+
-      `<p>${fmt(e.day)} · ${rows.length}명 · ${e.matches?.length||0}경기</p>
+      `<p>${fmt(e.day)} · ${report.attendance} · ${report.matches}경기</p>
       ${done?`<div class="personal"><div>1승당<b>${e.rates?.win??0}P</b></div><div>1패당<b>${e.rates?.loss??0}P</b></div><div>지급 합계<b>${issued}P</b></div></div>${button('회원별 포인트','tab','포인트')}`:awardInputs(e,rows)}
       <h2>순위표</h2>${scores}<h2>이벤트 어워드</h2>
       ${awards.map(a=>`<p><b>${a.title}</b> · ${a.names.map(esc).join(', ')}<br><small>${esc(a.note)}</small></p>`).join('')||'<p>해당하는 기록이 없습니다.</p>'}`+
@@ -577,14 +578,14 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       }
       return `<article class="report">
         <h1 class="meeting-title"><time datetime="${day}">${day.slice(0,4)}년 ${m}월 ${d}일 (${weekday})</time> 모임</h1>
-        <p>${rows.length}명 참석${complete?' · '+(rows.length*(rows.length-1)/2)+'경기':''} · 총 ${num(issued)}포인트</p>
+        <p>${report.attendance}${complete?' · '+report.matches+'경기':''} · 총 ${num(issued)}포인트</p>
         <div class="report-parts" role="group" aria-label="모임 결과">${choices}</div>
         <section id="${reportPart}" aria-live="polite">${content[reportPart]}</section>
       </article>`
     }
     return `<article class="report">
       <h1>${m}월 ${d}일 (${weekday}) 모임</h1>
-      <p>${rows.length}명 참석${complete?' · '+(rows.length*(rows.length-1)/2)+'경기':''} · 총 ${num(issued)}P</p>
+      <p>${report.attendance}${complete?' · '+report.matches+'경기':''} · 총 ${num(issued)}P</p>
       <div class="jump">${button('순위표','jump','standings')}${button('전체 포인트','jump','balances')}${button('어워드','jump','awards')}</div>
       <section id="standings"><div class="line"><h2>순위표</h2></div>
         ${podium}
