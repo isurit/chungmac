@@ -1,3 +1,4 @@
+import {phoneNumber,directoryChanges} from './directory.js'
 import {applyAwards,account,formatP,pointPanel,pointKinds} from './points.js'
 import {cashView,categories,won} from './cash.js'
 import {annualLabels} from './annual.js'
@@ -48,7 +49,13 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     ${primary('기준 저장')}</form><p>승패 배점은 월례회 정산 화면에서 회차마다 정합니다. 최소 경기 수는 모든 기간의 통계에 적용합니다.</p></details>`+(demo?'':`<details><summary>기록 백업 및 복원</summary><p>회원, 회차, 포인트와 입출금 기록을 포함합니다. 브라우저 데이터를 지우면 이 기기의 기록이 사라집니다.</p>
     ${button('백업 내려받기','backup')}<form id="restore"><label>백업 선택<input type="file" name="file" accept="application/json,.json" required></label>${primary('복원')}</form></details>`)
   const kind=m=>m?.guest?'게스트':m?.active===false?'휴면':'활동'
-  const divisionLabel=m=>m.division===null?'부수 없음':m.division+'부'
+  const divisionLabel=m=>m.division===null?'부수 없음':m.division===0?'선수':m.division+'부'
+  const divisions=Array.from({length:12},(_,i)=>[i+1,(i+1)+'부'])
+  function contacts(m){
+    if(!admin)return ''
+    const fields=[m.gender,m.womenDivision?'여'+m.womenDivision+'부':'',m.phone?`<a href="tel:${esc(m.phone)}">${esc(m.phone)}</a>`:''].filter(Boolean)
+    return fields.length?`<small class="member-contact">${fields.join(' · ')}</small>`:''
+  }
   const playerName=m=>esc(m.name)+(m.guest?' · 게스트':'')
   const scoreName=m=>esc(m.name)+(m.guest?'<small class="guest-label">게스트</small>':'')
   function comparison(m){
@@ -148,7 +155,12 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       '<input type="search" id="query" placeholder="이름 검색" aria-label="이름 검색"><div id="people"></div>'
     if(edit)return heading(m?'회원 수정':'회원 추가',button('취소','cancel'))+`<form id="person">
       <label>회원 이름<input name="name" required maxlength="40" autocomplete="off" value="${esc(m?.name||'')}"></label>
-      <label>부수<select name="division"><option value="">없음</option>${options(Array.from({length:11},(_,i)=>[i+1,(i+1)+'부']),m?.division??'')}</select></label>
+      <label>부수<select name="division"><option value="">없음</option>${options([[0,'선수'],...divisions],m?.division??-1)}</select></label>
+      <fieldset class="member-private"><legend>관리자 전용</legend>
+        <label>성별<select name="gender">${options([['','미등록'],['남','남'],['여','여']],m?.gender||'')}</select></label>
+        <label>여자부 부수<select name="womenDivision"><option value="">없음</option>${options(divisions,m?.womenDivision??-1)}</select></label>
+        <label>전화번호<input type="tel" autocomplete="off" name="phone" maxlength="15" value="${esc(m?.phone||'')}"></label>
+      </fieldset>
       <label>분류<select name="kind">${options([['활동','활동 회원'],['휴면','휴면 회원'],['게스트','게스트 (초대 선수)']],kind(m))}</select></label>
       ${primary(m?'수정 저장':'회원 등록')}</form>`+(m?historyFor(m)+button('회원 삭제','delete',m.id,'danger'):'')
     const {counts:fees}=duesList(book.members.filter(m=>m.active),currentYear,'unpaid')
@@ -160,6 +172,10 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
         <label>회원 이름<textarea name="names" rows="5" required placeholder="쉼표 또는 줄바꿈으로 구분하세요."></textarea></label>
         <small>이미 등록한 이름은 건너뜁니다. 새 회원은 활동 회원으로 등록하고 부수는 없음으로 둡니다.</small>
         ${primary('새 회원 등록')}</form></details>
+      <details><summary>기존 회원 정보 일괄 수정</summary><form id="directory" autocomplete="off">
+        <label>이름 · 부수 · 성별 · 전화번호<textarea rows="5" name="rows" required spellcheck="false" autocorrect="off" autocomplete="off"></textarea></label>
+        <small>한 줄에 한 명씩 공백으로 구분하세요. 부수는 숫자, 9(여6) 또는 선수로 입력하세요. 이름이 정확히 일치하는 회원만 수정합니다.</small>
+        ${primary('회원 정보 반영')}</form></details>
       <div id="people"></div>`+tools()
   }
   function people(){
@@ -167,7 +183,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     const list=sorted().filter(m=>(admin||m.active)&&(filter==='전체'||kind(m)===filter)&&m.name.toLowerCase().includes(query))
     $('people').innerHTML=list.map(m=>!admin?
       button(`<span><b>${esc(m.name)}</b> <small>${divisionLabel(m)}${m.guest?' · 게스트':''}</small></span><span>${m.guest?'기록 보기':'잔액 '+balanceLabel(m)} <span aria-hidden="true">›</span></span>`,'profile',m.id,'member-link'):
-      `<div class="line row"><span><b>${esc(m.name)}</b> <small>${divisionLabel(m)}${kind(m)==='활동'?'':' · '+kind(m)}</small></span>${button('상세','profile',m.id)}${button('수정','edit',m.id)}</div>`).join('')||
+      `<div class="line row"><span><b>${esc(m.name)}</b> <small>${divisionLabel(m)}${kind(m)==='활동'?'':' · '+kind(m)}</small>${contacts(m)}</span>${button('상세','profile',m.id)}${button('수정','edit',m.id)}</div>`).join('')||
       (book.members.length?empty('조건에 맞는 회원이 없습니다.','이름이나 회원 상태를 확인하세요.'):empty('첫 회원을 등록해 주세요.','등록한 회원은 모임 출석부에 자동으로 표시됩니다.'))
   }
   // A draft lives in this demo session. Only published events feed the member views.
@@ -491,7 +507,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     }
     const {w,l,score,count}=totals
     return heading(esc(m.name),button('회원 목록','profile'))+
-      `<p>${divisionLabel(m)} · ${kind(m)==='활동'?'활동 중':kind(m)}${admin?' · '+count+'회 참석':''}</p>
+      `<p>${divisionLabel(m)} · ${kind(m)==='활동'?'활동 중':kind(m)}${admin?' · '+count+'회 참석':''}</p>${contacts(m)}
       <div class="personal"><div>통산 전적<b>${w}승 ${l}패</b></div>
       <div>승률<b>${pct(w+l?w/(w+l):null)}</b></div>
       ${admin?`<div>월례회 누적<b>${score.toLocaleString('ko-KR')}P</b></div>`:''}</div>
@@ -730,7 +746,9 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     busy=true
     panel.inert=nav.inert=true
     try{await fn()}catch(e){
-      notice(e.message==='overdrawn'?'사용 가능한 포인트가 부족합니다. 적립일과 사용 내역을 확인하세요.':e.message==='paid'?'이미 납부한 기간입니다. 회원별 납부 현황을 확인하세요.':e.message==='conflict'?'다른 기기나 탭에서 먼저 저장했습니다. 새로고침 후 다시 입력하세요.':
+      notice(e.message==='phone'?'휴대전화 번호의 형식과 자릿수를 확인하세요.':
+        e.message==='directory'?'이름이 명단과 다르거나 중복됐습니다. 부수와 성별을 포함해 한 줄에 한 명씩 입력하세요.':
+        e.message==='overdrawn'?'사용 가능한 포인트가 부족합니다. 적립일과 사용 내역을 확인하세요.':e.message==='paid'?'이미 납부한 기간입니다. 회원별 납부 현황을 확인하세요.':e.message==='conflict'?'다른 기기나 탭에서 먼저 저장했습니다. 새로고침 후 다시 입력하세요.':
         e.name==='QuotaExceededError'?'저장 공간이 부족합니다. 기록을 백업하고 공간을 확보하세요.':
         e.message==='invalid'||e.name==='SyntaxError'?'데이터 형식이 올바르지 않습니다. 입력값이나 백업을 확인하세요.':
         '처리하지 못했습니다. 입력값과 브라우저 저장 공간을 확인하세요.',true)
@@ -987,6 +1005,13 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
         if(cashRows().some(r=>r.id!==next.id&&r.day===next.day&&r.category===next.category&&r.amount===amount&&r.member===next.member&&r.memo===next.memo)&&!confirm('같은 날짜에 비슷한 거래가 있습니다. 한 건 더 저장할까요?'))return
         return saveCash(next.id,next)
       }
+      if(form.id==='directory'&&tab==='회원'){
+        const changes=directoryChanges(book.members,v.rows)
+        if(!confirm('기존 회원 '+changes.size+'명의 부수, 성별, 전화번호를 수정할까요? 성별과 여자부 부수, 전화번호는 관리자만 볼 수 있습니다.'))return
+        return save(data=>{
+          for(const m of data.members)if(changes.has(m.id))Object.assign(m,changes.get(m.id))
+        })
+      }
       if(form.id==='batchMembers'&&tab==='회원'){
         const names=newMemberNames(book.members,v.names)
         if(!names.length)return notice('추가할 새 회원이 없습니다.')
@@ -1017,7 +1042,8 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
         if(!name||book.members.some(m=>m.id!==edit&&m.name.toLowerCase()===name.toLowerCase()))return notice('이름을 입력하고 동명이인은 구분해 주세요.',true)
         if(v.kind==='게스트'&&hasPoints(edit))return notice('포인트 기록을 보존하려면 휴면으로 바꿔 주세요.',true)
         if(v.kind==='게스트'&&linkedCash(edit))return notice('회비 입금과 연결된 회원은 게스트로 바꿀 수 없습니다.',true)
-        const m={id:edit==='new'?crypto.randomUUID():edit,name,division:v.division?+v.division:null,active:v.kind!=='휴면',guest:v.kind==='게스트'}
+        if(v.womenDivision&&v.gender!=='여')return notice('성별과 여자부 부수를 확인하세요.',true)
+        const m={gender:v.gender,phone:phoneNumber(v.phone),womenDivision:+v.womenDivision||null,id:edit==='new'?crypto.randomUUID():edit,name,division:v.division?+v.division:null,active:v.kind!=='휴면',guest:v.kind==='게스트'}
         filter='전체'
         await save(data=>{
           if(edit==='new')data.members.push(m)

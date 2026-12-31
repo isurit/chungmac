@@ -45,6 +45,8 @@ test('public projection excludes private fields, future results and writes',asyn
   data.events.push({...data.events[0],day:'9999-12-31'})
   for(const v of [data,data.rules,...data.members,...data.events,...data.plans,...data.events[0].entries,...data.events[0].matches])v.privateNote='secret'
   await db.exec(readFileSync('public-report.sql','utf8'))
+  Object.assign(data.members[1],{gender:'여',womenDivision:6,phone:'010-0000-0000',division:12})
+  data.members[2].division=0
   data.members[0].guest=true
   data.members[0].paidYears=[2019]
   const receiver=data.members[1]
@@ -58,6 +60,9 @@ test('public projection excludes private fields, future results and writes',asyn
   assert.equal(view.members[0].guest,true)
   assert.equal(view.members.find(m=>m.id===receiver.id).balance,20)
   assert.equal(view.members[0].balance,null)
+  assert.equal(view.members[1].division,12)
+  assert.equal(view.members[2].division,0)
+  assert.doesNotMatch(JSON.stringify(view),/phone|gender|womenDivision|010-0000-0000/)
   assert.equal(view.members.length,data.members.length)
   assert.equal(view.events.length,data.events.length-1)
   assert.doesNotMatch(JSON.stringify(view),/secret|pointLog|purchase|cash|privateNote|paidYears|dues|9999-12/)

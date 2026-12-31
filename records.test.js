@@ -168,8 +168,22 @@ test('batch entry preserves existing names and accepts an unknown division',()=>
   b.members.push({id:crypto.randomUUID(),name:'신규',active:true,division:null})
   validate(b)
   assert.equal(b.members[0].division,3)
-  for(const d of [0,12,undefined,'']) {
+  for(const d of [-1,13,undefined,'']) {
     b.members[1].division=d
     assert.throws(()=>validate(b))
   }
+})
+test('private roster updates match by name and reject duplicate or unknown entries',async()=>{
+  const {directoryChanges,phoneNumber}=await import('./site/directory.js')
+  const b=emptyBook()
+  b.members=['기존','선수'].map(name=>({name,id:crypto.randomUUID(),active:true,division:null}))
+  const updates=directoryChanges(b.members,'기존 12(여10) 여 01000000000\n선수 선수 남 010-0000-0001')
+  for(const m of b.members)Object.assign(m,updates.get(m.id))
+  validate(b)
+  assert.deepEqual(b.members.map(m=>m.division),[12,0])
+  assert.equal(b.members[0].womenDivision,10)
+  assert.equal(b.members[0].phone,'010-0000-0000')
+  assert.throws(()=>phoneNumber('010-1234-123'))
+  const row='기존 1 남 01000000000'
+  for(const value of [row+'\n'+row,'누락 3 남 01000000000','기존 2(여3) 남 01000000000'])assert.throws(()=>directoryChanges(b.members,value))
 })

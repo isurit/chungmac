@@ -475,3 +475,9 @@ nav svg{display:none}
 .point-log span{min-width:0;flex:1}
 .point-log b{white-space:nowrap}
 #panel .cash-row[hidden]{display:none}
+
+.member-contact{display:block;margin-top:4px;color:var(--muted);font-size:15px}
+.member-contact a{color:var(--accent);white-space:nowrap}
+.member-private{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0;border:1px solid var(--line);border-radius:10px;padding:12px}
+.member-private label:last-child{grid-column:1/-1}
+.member-private legend{font-size:14px;color:var(--muted)}

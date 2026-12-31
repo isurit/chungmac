@@ -1,3 +1,4 @@
+import {phoneNumber} from './directory.js'
 import {checkPoints} from './points.js'
 import {categories,periods} from './cash.js'
 // Keep historical rates in the ledger until the club decides its points policy.
@@ -22,7 +23,10 @@ export function validate(book){
   for(const m of book.members){
     check(typeof m.id==='string'&&/^[a-f0-9-]{36}$/.test(m.id)&&!ids.has(m.id))
     check(typeof m.name==='string'&&m.name===m.name.trim()&&m.name.length>0&&m.name.length<=40&&!names.has(m.name.toLowerCase()))
-    check((m.division===null||int(m.division,1,11))&&typeof m.active==='boolean')
+    check((m.division===null||int(m.division,0,12))&&typeof m.active==='boolean')
+    check(m.gender==null||['','남','여'].includes(m.gender))
+    check(m.phone==null||typeof m.phone==='string'&&phoneNumber(m.phone)===m.phone)
+    check(m.womenDivision==null||m.gender==='여'&&int(m.womenDivision,1,12))
     check(m.guest==null||typeof m.guest==='boolean'&&(!m.guest||m.active))
     const years=m.paidYears??[]
     check(Array.isArray(years)&&years.every(y=>int(y,1000,9999))&&new Set(years).size===years.length)
