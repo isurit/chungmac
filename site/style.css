@@ -456,3 +456,22 @@ nav svg{display:none}
 #cashForm input[name=amount]{font-size:24px;text-align:right;font-weight:700}
 #cashForm .cash-delete{color:var(--red)}
 #cashDues:not([hidden]){display:grid;gap:10px}
+
+/* Keep the treasurer's tabs visible without horizontal scrolling. */
+@media(max-width:600px){
+  html:has(body.club:not(.reader)){--dock:calc(108px + env(safe-area-inset-bottom))}
+  .club:not(.reader) nav:not(:empty){display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+  .club:not(.reader) nav button,.club:not(.reader) nav button:hover{min-height:47px;min-width:0;font-size:16px;gap:2px;padding:2px}
+  .club:not(.reader) nav svg{width:20px;height:20px}
+}
+@media(min-width:601px){
+  .club:not(.reader) nav{justify-content:space-between;gap:6px}
+  .club:not(.reader) nav button,.club:not(.reader) nav button:hover{font-size:clamp(16px,2.5vw,20px)}
+}
+#panel .point-entry{display:grid;grid-template-columns:minmax(0,1fr) minmax(84px,32%);align-items:center;gap:12px;font-size:17px}
+.point-entry input{text-align:right}
+.point-entry small,.point-log small{display:block;color:var(--muted);font-size:14px;font-weight:400}
+.point-log{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.point-log span{min-width:0;flex:1}
+.point-log b{white-space:nowrap}
+#panel .cash-row[hidden]{display:none}

@@ -1,3 +1,4 @@
+import {checkPoints} from './points.js'
 import {categories,periods} from './cash.js'
 // Keep historical rates in the ledger until the club decides its points policy.
 export const currentRates=Object.freeze({attendance:0,win:0})
@@ -36,10 +37,13 @@ export function validate(book){
   for(const e of book.events){
     check(validDay(e.day)&&!days.has(e.day)&&rules(e)&&Array.isArray(e.entries)&&e.entries.length)
     check([2,3].includes(e.target??2))
+    if(e.rates!==undefined)check(int(e.rates.win)&&int(e.rates.loss))
     days.add(e.day)
     const seen=new Set()
     for(const row of e.entries){
       check(ids.has(row.id)&&!seen.has(row.id)&&int(row.w)&&int(row.l))
+      check(row.award==null||int(row.award,0,999999999))
+      check(row.extra===undefined||int(row.extra,0,99999999))
       seen.add(row.id)
     }
     if(e.matches!==undefined){
@@ -51,6 +55,7 @@ export function validate(book){
       }
     }
   }
+  checkPoints(book,ids,validDay)
   const cash=book.cash===undefined?[]:book.cash
   check(Array.isArray(cash))
   const linked=new Set(),transactions=new Set()
@@ -74,7 +79,7 @@ export function validate(book){
   }
   return book
 }
-export const points=(_event,row)=>currentRates.attendance+row.w*currentRates.win
+export const points=(_event,row)=>row.award??0
 export function summary(book,year,half,min=book.rules.min){
   const events=book.events.filter(e=>e.day.slice(0,4)===String(year)&&(!half||(e.day.slice(5,7)<='06'?1:2)===half))
   const totals=new Map(book.members.map(m=>[m.id,{...m,count:0,w:0,l:0,points:0}]))

@@ -16,7 +16,7 @@ export function draftFrom(event){
     scores[winner+'/'+loser]=[target,loserSets]
     scores[loser+'/'+winner]=[loserSets,target]
   }
-  return {day:event.day,ids,target,scores,attendance:event.attendance,win:event.win}
+  return {day:event.day,ids,target,scores,rates:event.rates,bonus:Object.fromEntries(event.entries.map(r=>[r.id,r.extra??0])),attendance:event.attendance,win:event.win}
 }
 export function settle(draft){
   const {day,target,attendance,win,ids}=draft

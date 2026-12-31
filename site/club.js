@@ -1,3 +1,4 @@
+import {applyAwards,account,formatP,pointPanel,pointKinds} from './points.js'
 import {cashView,categories,won} from './cash.js'
 import {annualLabels} from './annual.js'
 import {burst,emblem,place,symbol} from './court.js'
@@ -15,7 +16,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
   let admin=!demo&&!cloud?.readOnly,login=false
   const auth=$('auth')
   const publicRoutes={home:'홈',schedule:'일정',members:'회원',records:'전적',stats:'통계',...(CM_ANNUAL_HTML?{annual:'결산'}:{})}
-  const routes={...publicRoutes,rounds:'회차',dues:'회비'}
+  const routes={...publicRoutes,rounds:'회차',dues:'회비',cash:'입출금',points:'포인트'}
   const visibleTabs=()=>Object.values(admin?routes:publicRoutes)
   const resolveTab=route=>{
     const main=route.split('/')[0]
@@ -44,7 +45,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
   const empty=(title,body)=>`<div class="blank"><strong>${title}</strong><p>${body}</p></div>`
   const tools=()=>`<details><summary>배점과 통계 기준</summary>
     <form id="rules">${number('min','최고 승률 최소 경기 수',book.rules.min,1)}
-    ${primary('기준 저장')}</form><p>배점이 정해질 때까지 출석과 승리 포인트는 모두 0점입니다. 최소 경기 수는 모든 기간의 통계에 적용합니다.</p></details>`+(demo?'':`<details><summary>기록 백업 및 복원</summary><p>회원과 모임 기록, 배점을 포함합니다. 브라우저 데이터를 지우면 이 기기의 기록이 사라집니다.</p>
+    ${primary('기준 저장')}</form><p>승패 배점은 월례회 정산 화면에서 회차마다 정합니다. 최소 경기 수는 모든 기간의 통계에 적용합니다.</p></details>`+(demo?'':`<details><summary>기록 백업 및 복원</summary><p>회원, 회차, 포인트와 입출금 기록을 포함합니다. 브라우저 데이터를 지우면 이 기기의 기록이 사라집니다.</p>
     ${button('백업 내려받기','backup')}<form id="restore"><label>백업 선택<input type="file" name="file" accept="application/json,.json" required></label>${primary('복원')}</form></details>`)
   const kind=m=>m?.guest?'게스트':m?.active===false?'휴면':'활동'
   const divisionLabel=m=>m.division===null?'부수 없음':m.division+'부'
@@ -80,17 +81,31 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     }))
   }
   const currentYear=Number(today.slice(0,4))
-  let duesYear=currentYear,cashMode=false,cashEditor=''
+  let duesYear=currentYear,cashYear=currentYear,cashEditor=''
+  let pointPerson='',pointEdit=''
+  const hasPoints=id=>account(book,id).list.length>0
+  const available=m=>admin||demo?account(book,m.id).balance:m.balance
+  function balanceLabel(m){
+    const value=available(m)
+    return Number.isSafeInteger(value)?formatP(value):'–'
+  }
+  function pointsView(){
+    return heading('포인트 관리')+pointPanel({book,person:pointPerson,editing:pointEdit,esc,today,button})
+  }
   const cashRows=()=>book.cash||[]
   const linkedCash=id=>cashRows().some(r=>r.member===id)
   const duesLabels={none:'미납',first:'상반기 납부',second:'하반기 납부',both:'분납 완료',annual:'연납 완료'}
   const duesFilters={unpaid:'미납 전체',first:'상반기 미납',second:'하반기 미납',none:'전액 미납',partial:'한 반기 납부',full:'완납',annual:'연납',all:'전체 회원'}
   const duesDetails={...duesLabels,first:'하반기 미납',second:'상반기 미납',none:'전액 미납'}
+  function yearBar(y,action){
+    return `<div class="line dues-year">${button('이전 연도',action,'-1')}<b>${y}년</b>${button('다음 연도',action,'1')}</div>`
+  }
+  function bankView(){
+    return heading('입출금 장부')+yearBar(cashYear,'cashYear')+
+      cashView({rows:cashRows(),year:cashYear,today,editor:cashEditor,members:sorted(),esc,button,options})
+  }
   function duesView(){
-    const top=heading('회비 관리')+
-      `<div class="cash-actions">${button('회원별 납부','duesMode','members',cashMode?'':'primary')}${button('입출금 장부','duesMode','cash',cashMode?'primary':'')}</div>`+
-      `<div class="line dues-year">${button('이전 연도','duesYear','-1')}<b>${duesYear}년</b>${button('다음 연도','duesYear','1')}</div>`
-    if(cashMode)return top+cashView({rows:cashRows(),year:duesYear,today,editor:cashEditor,members:sorted(),esc,button,options})
+    const top=heading('회비 관리',button('입출금 장부','tab','입출금'))+yearBar(duesYear,'duesYear')
     return top+`<div class="line dues-summary"><select id="duesScope" aria-label="회원 범위"><option value="active">활동 회원</option><option value="all">휴면 포함</option></select>
       <div><b id="duesCounts"></b><small id="duesFull"></small></div></div>
       <div id="quickDues" role="group" aria-label="미납자 바로 보기">${['first','second','none'].map(key=>button(duesFilters[key]+'<b></b>','duesFilter',key)).join('')}</div>
@@ -151,7 +166,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     const query=$('query').value.trim().toLowerCase()
     const list=sorted().filter(m=>(admin||m.active)&&(filter==='전체'||kind(m)===filter)&&m.name.toLowerCase().includes(query))
     $('people').innerHTML=list.map(m=>!admin?
-      button(`<span><b>${esc(m.name)}</b> <small>${divisionLabel(m)}${m.guest?' · 게스트':''}</small></span><span>기록 보기 <span aria-hidden="true">›</span></span>`,'profile',m.id,'member-link'):
+      button(`<span><b>${esc(m.name)}</b> <small>${divisionLabel(m)}${m.guest?' · 게스트':''}</small></span><span>${m.guest?'기록 보기':'잔액 '+balanceLabel(m)} <span aria-hidden="true">›</span></span>`,'profile',m.id,'member-link'):
       `<div class="line row"><span><b>${esc(m.name)}</b> <small>${divisionLabel(m)}${kind(m)==='활동'?'':' · '+kind(m)}</small></span>${button('상세','profile',m.id)}${button('수정','edit',m.id)}</div>`).join('')||
       (book.members.length?empty('조건에 맞는 회원이 없습니다.','이름이나 회원 상태를 확인하세요.'):empty('첫 회원을 등록해 주세요.','등록한 회원은 모임 출석부에 자동으로 표시됩니다.'))
   }
@@ -242,7 +257,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     const ids=base?.ids.length?base.ids:guests.map(m=>m.id)
     const {draft,changes}=importDraft(data,ids,base,currentRates)
     if(changes&&!confirm('점수가 다른 '+changes+'경기를 복사한 결과로 바꿀까요?'))return
-    drafts.set(data.day,{...draft,guests})
+    drafts.set(data.day,{...draft,guests,rates:base?.rates,bonus:base?.bonus})
     goRound('games',data.day,true)
     notice(data.scores.length+'경기를 입력했습니다.')
   }
@@ -266,7 +281,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     if(planning==='new')return heading('회차 생성',button('취소','cancel'))+`<form id="newRound">
       <label>회차 날짜<input type="date" name="day" required value="${selected}"></label>
       <label>경기 방식<select name="target">${options([2,3].map(n=>[n,gameLabel(n)]),2)}</select></label>
-      <p>참석자끼리 한 번씩 경기합니다.<br>배점이 정해질 때까지 포인트는 0점입니다.</p>
+      <p>참석자끼리 한 번씩 경기합니다.<br>정산할 때 승패 배점과 추가 포인트를 입력하세요.</p>
       ${primary('참석자 지정')}</form>`
     const d=drafts.get(selected),old=published(selected)
     if(!planning||(!d&&!old))return roundList()
@@ -285,7 +300,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     }
     const list=fixtures(d),count=list.filter(g=>g.score).length
     if(planning==='preview'&&count===list.length){
-      const e=settle(d)
+      const e=scored(d)
       return resultView(withResult(includeGuests(d),e),e,false)
     }
     const grid=d.ids.map(a=>d.ids.map(b=>d.scores[a+'/'+b]?.[0]??null))
@@ -299,19 +314,53 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       </div>
       <div class="savebar line"><b id="remaining"></b>${button('정산하기','roundPreview','','primary')}</div>`
   }
+  function scored(d){
+    const excluded=new Set([...book.members.filter(m=>m.guest),...(d.guests||[])].map(m=>m.id))
+    return applyAwards(settle(d),d.rates||{win:0,loss:0},d.bonus||{},excluded)
+  }
+  function awardInputs(e,rows){
+    return `<section class="cash-box" id="awardInputs">
+      <h2>이번 회차 배점</h2>
+      <div class="cash-actions">${number('win','1승당 P',e.rates.win)}${number('loss','1패당 P',e.rates.loss)}</div>
+      <p>승패에 따라 자동 계산합니다. 추가로 지급할 점수만 오른쪽에 입력하세요. 게스트는 적립에서 제외합니다.</p>
+      ${rows.filter(r=>!r.guest&&!drafts.get(selected).guests?.some(g=>g.id===r.id)).map(r=>{
+        const entry=e.entries.find(x=>x.id===r.id)
+        return `<label class="point-entry point-log"><span>${esc(r.name)} · ${r.w}승 ${r.l}패<small id="auto-${r.id}">기본 ${r.gain-entry.extra}P · 합계 ${r.gain}P</small></span>
+          <input type="number" min="0" max="99999999" inputmode="numeric" required name="${r.id}" aria-label="${esc(r.name)} 추가 포인트" value="${entry.extra}"></label>`
+      }).join('')}
+      <div class="line"><b>지급 합계</b><strong id="issued">${formatP(rows.reduce((s,r)=>s+r.gain,0))}</strong></div>
+    </section>`
+  }
+  function readAwards(){
+    const inputs=[...$('awardInputs').querySelectorAll('input')]
+    const bad=inputs.find(el=>!el.validity.valid)
+    const publish=panel.querySelector('[data-do=roundPublish]')
+    if(publish)publish.disabled=!!bad
+    if(bad)return
+    const [win,loss,...extras]=inputs
+    const d=drafts.get(selected)
+    d.rates={win:+win.value,loss:+loss.value}
+    d.bonus=Object.fromEntries(extras.map(el=>[el.name,+el.value]))
+    const {entries}=scored(d)
+    for(const r of entries){
+      if($('auto-'+r.id))$('auto-'+r.id).textContent='기본 '+(r.award-r.extra)+'P · 합계 '+r.award+'P'
+      $('gain-'+r.id).textContent=r.award
+    }
+    $('issued').textContent=formatP(entries.reduce((sum,r)=>sum+r.award,0))
+  }
   function resultView(data,e,done){
     const report=latestReport(data,e.day)
     const {rows,awards,issued}=report
-    const scores=table(['순위','회원','승','패','득실','획득 P'],rows.map(r=>[r.rank??'–',scoreName(r),r.w,r.l,r.d??'–',r.gain]))
+    const scores=table(['순위','회원','승','패','득실','획득 P'],rows.map(r=>[r.rank??'–',scoreName(r),r.w,r.l,r.d??'–',`<span id="gain-${r.id}">${r.gain}</span>`]))
     const pending=e.day>today
     return heading(done?'게시한 결과':'정산 확인',button('회차 목록','roundList'))+
       `<p>${fmt(e.day)} · ${rows.length}명 · ${e.matches?.length||0}경기</p>
-      <div class="personal"><div>출석<b>${currentRates.attendance}P</b></div><div>1승당<b>${currentRates.win}P</b></div><div>총 포인트<b>${issued}P</b></div></div>
+      ${done?`<div class="personal"><div>1승당<b>${e.rates?.win??0}P</b></div><div>1패당<b>${e.rates?.loss??0}P</b></div><div>지급 합계<b>${issued}P</b></div></div>${button('회원별 포인트','tab','포인트')}`:awardInputs(e,rows)}
       <h2>순위표</h2>${scores}<h2>이벤트 어워드</h2>
       ${awards.map(a=>`<p><b>${a.title}</b> · ${a.names.map(esc).join(', ')}<br><small>${esc(a.note)}</small></p>`).join('')||'<p>해당하는 기록이 없습니다.</p>'}`+
       (done?`<h2>밴드 공지</h2><textarea readonly id="band" aria-label="밴드 공지">${esc(announcement(report))}</textarea>
         <div class="actions">${button('밴드 공지 복사','roundCopy','','primary')}${button('홈 보기','tab','홈')}</div><p id="copyResult" role="status"></p>
-        <div class="actions">${button('결과 수정','roundEdit')}${button('회차 삭제','removeDay','','danger')}</div>`:
+        <div class="actions">${button('결과·배점 수정','roundEdit')}${button('회차 삭제','removeDay','','danger')}</div>`:
         `<p>${pending?'회차 당일부터 게시할 수 있습니다.':'게시하면 전적과 통계에 반영되고 홈에는 가장 최근 회차가 표시됩니다.'}</p>
         <div class="actions">${button('결과 수정','roundGames')}${pending?'':button('결과 게시','roundPublish','','primary')}</div>`)
   }
@@ -407,7 +456,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     if(action==='roundPreview')goRound('preview',selected)
     if(action==='roundPublish'&&selected<=today){
       if(published(selected)&&!confirm('기존 결과를 수정하고 전적을 다시 계산할까요?'))return
-      const result=settle(d)
+      const result=scored(d)
       book=await storage.write(withResult(includeGuests(d),result),book.rev)
       drafts.delete(selected)
       goRound('published',result.day,true)
@@ -445,7 +494,8 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       `<p>${divisionLabel(m)} · ${kind(m)==='활동'?'활동 중':kind(m)}${admin?' · '+count+'회 참석':''}</p>
       <div class="personal"><div>통산 전적<b>${w}승 ${l}패</b></div>
       <div>승률<b>${pct(w+l?w/(w+l):null)}</b></div>
-      ${admin?`<div>누적 포인트<b>${score.toLocaleString('ko-KR')}P</b></div>`:''}</div>
+      ${admin?`<div>월례회 누적<b>${score.toLocaleString('ko-KR')}P</b></div>`:''}</div>
+      ${m.guest?'':`<div class="line cash-box"><b>사용 가능 포인트　${balanceLabel(m)}</b>${admin?button('포인트 관리','pointPerson',m.id):''}</div>`}
       <div class="actions">${button('상대 전적 보기','compare',m.id,'primary')}</div>`+(admin?historyFor(m):'')
   }
   function records(){
@@ -499,14 +549,14 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     const showDiff=admin&&complete
     const podium=table(['순위','회원',...resultColumns(),...(showDiff?['득실']:[]),admin?'획득 P':'포인트'],
       rows.map(r=>[!admin?place(r.rank):r.rank===1?'<span class="winner">1</span>':r.rank??'–',scoreName(r),...resultCells(r),...(showDiff?[diff(r.d)]:[]),num(r.gain)]))
-    const ledger=table(['순위','회원','참석',admin?'이번 모임':'이번',admin?'누적 P':'누적'],
-      cumulative.map(r=>[r.rank,scoreName(r),r.count+'회',num(r.gain),num(r.total)]))
+    const ledger=table(['순위','회원',...(admin?['참석']:[]),admin?'이번 모임':'이번',admin?'누적 P':'누적','잔액'],
+      cumulative.map(r=>[r.rank,scoreName(r),...(admin?[r.count+'회']:[]),num(r.gain),num(r.total),balanceLabel(r)]))
     if(!admin){
       const parts=[['standings','순위표'],['balances','전체 포인트'],['awards','수상자']]
       const choices=parts.map(([id,label])=>`<button type="button" data-do="report" data-id="${id}" aria-pressed="${reportPart===id}">${emblem(id)}${label}</button>`).join('')
       const content={
         standings:podium+`<p>${complete?'승수가 같으면 맞대결 결과와 세트 득실 등을 반영합니다.':'승수가 많고 패수가 적은 순입니다. 승패가 같으면 공동 순위입니다.'}</p>`,
-        balances:'<p>첫 모임부터 '+fmt(day)+'까지 · 회원 '+cumulative.length+'명</p>'+ledger,
+        balances:'<p>첫 모임부터 '+fmt(day)+'까지 · 회원 '+cumulative.length+'명</p>'+ledger+'<p>순위는 월례회 누적 점수 기준입니다. 잔액은 지금 사용할 수 있는 포인트입니다.</p>',
         awards:awardsList?'<dl>'+awardsList+'</dl>':'<p>모든 경기 결과가 있어야 수상자를 정할 수 있습니다.</p>'
       }
       return `<article class="report">
@@ -556,7 +606,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     const member=book.members.find(m=>m.id===profile&&(admin||m.active))
     panel.innerHTML=login?loginView():member?
       memberDetail(member):
-      ({홈:home,회차:admin?roundView:home,회비:admin?duesView:home,일정:admin&&planning?planForm:upcoming,회원:members,전적:records,통계:stats,결산:annual})[tab]()
+      ({홈:home,회차:admin?roundView:home,회비:admin?duesView:home,입출금:admin?bankView:home,포인트:admin?pointsView:home,일정:admin&&planning?planForm:upcoming,회원:members,전적:records,통계:stats,결산:annual})[tab]()
     if(!admin&&changedTab){
       nav.querySelector('[aria-current]')?.classList.add('entering')
     }
@@ -586,11 +636,11 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       if($(id))controls[id]=$(id).value
     }
     return {tab,reportPart,annualPart,profile,edit,login,planning,selected,year,half,sort,filter,player,opponent,
-      duesYear,cashMode,cashEditor,controls,scroll:window.scrollY}
+      duesYear,cashYear,cashEditor,pointPerson,pointEdit,controls,scroll:window.scrollY}
   }
   function remember(){frames[cursor]=snapshot()}
   function key(view){
-    return [view.tab,view.tab==='홈'?view.reportPart:view.tab==='결산'?view.annualPart:'',view.profile,view.edit,view.login,view.planning,view.tab==='회차'?view.selected:''].join('|')
+    return [view.tab,view.tab==='포인트'?view.pointPerson:'',view.tab==='홈'?view.reportPart:view.tab==='결산'?view.annualPart:'',view.profile,view.edit,view.login,view.planning,view.tab==='회차'?view.selected:''].join('|')
   }
   function reset(replace=false){
     if(!replace&&key(frames[cursor])!==key(snapshot())){
@@ -604,9 +654,10 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     remember()
   }
   function restore(view){
-    ;({tab,reportPart,annualPart,profile,edit,login,planning,selected,year,half,sort,filter,player,opponent,duesYear,cashMode,cashEditor}=view)
+    ;({tab,reportPart,annualPart,profile,edit,login,planning,selected,year,half,sort,filter,player,opponent,duesYear,cashYear,cashEditor,pointPerson,pointEdit}=view)
     if(cashEditor&&!Object.hasOwn(categories,cashEditor)&&!cashRows().some(r=>r.id===cashEditor))cashEditor=''
     if(!admin){edit='';planning='';filter='전체';if(!visibleTabs().includes(tab))tab='홈'}
+    if(pointEdit&&!Object.hasOwn(pointKinds,pointEdit)&&!book.pointLog?.some(r=>r.id===pointEdit&&r.member===pointPerson))pointEdit=''
     if(admin)login=false
     if(edit&&edit!=='new'&&!book.members.some(m=>m.id===edit))edit=''
     if(tab==='일정'&&planning&&planning!=='new'&&!book.plans?.some(p=>p.day===planning))planning=''
@@ -679,7 +730,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     busy=true
     panel.inert=nav.inert=true
     try{await fn()}catch(e){
-      notice(e.message==='paid'?'이미 납부한 기간입니다. 회원별 납부 현황을 확인하세요.':e.message==='conflict'?'다른 기기나 탭에서 먼저 저장했습니다. 새로고침 후 다시 입력하세요.':
+      notice(e.message==='overdrawn'?'사용 가능한 포인트가 부족합니다. 적립일과 사용 내역을 확인하세요.':e.message==='paid'?'이미 납부한 기간입니다. 회원별 납부 현황을 확인하세요.':e.message==='conflict'?'다른 기기나 탭에서 먼저 저장했습니다. 새로고침 후 다시 입력하세요.':
         e.name==='QuotaExceededError'?'저장 공간이 부족합니다. 기록을 백업하고 공간을 확보하세요.':
         e.message==='invalid'||e.name==='SyntaxError'?'데이터 형식이 올바르지 않습니다. 입력값이나 백업을 확인하세요.':
         '처리하지 못했습니다. 입력값과 브라우저 저장 공간을 확인하세요.',true)
@@ -711,16 +762,31 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     if(action==='cancel'||action==='exitLogin'||(!id&&(action==='profile'||action==='plan'))){
       closeChild();return
     }
-    if(tab==='회비'&&action==='duesMode'){
+    if(action==='pointPerson'){
       if(!warn())return
-      cashMode=id==='cash';cashEditor='';reset(true);return
+      if(id&&!book.members.some(m=>m.id===id&&!m.guest))return
+      tab='포인트';profile=planning=edit='';pointPerson=id;pointEdit='';reset();return
     }
-    if(tab==='회비'&&cashMode&&action==='cashEdit'){
+    if(tab==='포인트'&&action==='pointEdit'){
+      if(!warn())return
+      pointEdit=id;reset(true);return
+    }
+    if(tab==='포인트'&&action==='pointDelete'){
+      const old=book.pointLog?.find(r=>r.id===id&&r.member===pointPerson)
+      if(old&&confirm(pointKinds[old.kind]+' '+formatP(old.amount)+' 기록을 삭제할까요?'))return savePoint(null)
+      return
+    }
+    if(tab==='입출금'&&action==='cashYear'){
+      const target=cashYear+Number(id)
+      if(target<1000||target>9999||!warn())return
+      cashYear=target;cashEditor='';reset(true);return
+    }
+    if(tab==='입출금'&&action==='cashEdit'){
       if(!warn())return
       cashEditor=id;reset(true)
       return
     }
-    if(tab==='회비'&&cashMode&&action==='cashDelete'){
+    if(tab==='입출금'&&action==='cashDelete'){
       const old=cashRows().find(r=>r.id===id)
       if(!old||!confirm(old.category+' '+won(old.amount)+' 기록을 삭제할까요?'+(old.member?' 연결한 회비 납부도 취소됩니다.':'')))return
       return saveCash(id,null)
@@ -747,7 +813,6 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       if(target<1000||target>9999)return
       if(!warn())return
       duesYear=target
-      if(cashMode){cashEditor='';reset(true);return}
       document.querySelector('.dues-year b').textContent=duesYear+'년'
       $('duesFeedback').textContent=''
       duesRows();return
@@ -756,7 +821,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       const data=structuredClone(book)
       const member=data.members.find(m=>m.id===id)
       if(!member||member.guest)return
-      if(cashRows().some(r=>r.member===id&&+r.day.slice(0,4)===duesYear&&(r.period===period||period==='annual'||r.period==='annual')))return notice('장부에 연결한 납부입니다. 입출금 장부에서 수정하세요.',true)
+      if(cashRows().some(r=>r.member===id&&+r.day.slice(0,4)===duesYear&&(r.period===period||period==='annual'||r.period==='annual')))return notice('장부에 연결한 납부입니다. 입출금 탭에서 수정하세요.',true)
       if(period==='annual'&&duesFor(member,duesYear).annual&&!confirm(member.name+' 회원의 연납을 취소하고 두 반기를 모두 미납으로 바꿀까요?'))return
       const state=toggleDues(member,duesYear,period)
       book=await storage.write(data,book.rev)
@@ -785,8 +850,10 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       if(id==='결산')annualPart='points'
       if(id==='회비'){
         if(tab==='회비')return
-        cashMode=false;cashEditor='';duesYear=currentYear
+        duesYear=currentYear
       }
+      if(id==='포인트')pointPerson=pointEdit=''
+      if(id==='입출금'){cashYear=currentYear;cashEditor=''}
       if(id==='회차')return goRound()
       if(id===tab&&(profile||edit||planning)&&cursor&&frames[cursor-1].tab===id){
         dirty=false;history.back();return
@@ -797,6 +864,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       edit=id;reset()
       if(edit)$('person').elements.namedItem('name').focus()
     }else if(action==='delete'){
+      if(hasPoints(id))return notice('포인트 기록이 있습니다. 회원을 휴면으로 바꿔 주세요.',true)
       if(linkedCash(id))return notice('회비 입금 내역이 있는 회원입니다. 기록을 보존하려면 휴면으로 바꾸세요.',true)
       if([...drafts.values()].some(d=>d.ids.includes(id)))return notice('진행 중인 회차에서 참석자를 먼저 제외하세요.',true)
       const m=book.members.find(m=>m.id===id)
@@ -829,6 +897,13 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     if(el&&!busy)remember()
     if(el)perform(()=>handle(el.dataset.do,el.dataset.id,el.dataset.period))
   })
+  async function savePoint(next){
+    const data=structuredClone(book)
+    data.pointLog=(data.pointLog||[]).filter(r=>r.id!==pointEdit||r.member!==pointPerson)
+    if(next)data.pointLog.unshift(next)
+    book=await storage.write(validate(data),book.rev)
+    pointEdit='';reset(true);savedNotice()
+  }
   async function saveCash(id,next){
     const data=structuredClone(book)
     changeCash(data,id,next)
@@ -837,6 +912,11 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     reset(true);savedNotice()
   }
   panel.addEventListener('input',e=>{
+    if(admin&&e.target.closest('#awardInputs'))return readAwards()
+    if(admin&&e.target.id==='pointSearch'){
+      for(const row of $('pointPeople').children)row.hidden=!row.textContent.includes(e.target.value.trim())
+      return
+    }
     if(admin&&e.target.form?.id==='cashForm'&&e.target.name==='amount'){
       const field=e.target
       const raw=field.value.replaceAll(',','')
@@ -886,12 +966,21 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
         return
       }
       if(!admin||demo&&['restore','upload'].includes(form.id))return
-      if(form.id==='cashForm'&&tab==='회비'&&cashMode){
+      if(form.id==='pointForm'&&tab==='포인트'){
+        if(!book.members.some(m=>m.id===pointPerson&&!m.guest))return
+        const old=book.pointLog?.find(r=>r.id===pointEdit&&r.member===pointPerson)
+        const kind=old?.kind||pointEdit
+        if(!v.memo.trim()||v.day>today)return notice('날짜와 입력 내용을 확인하세요.',true)
+        const next={id:old?.id||crypto.randomUUID(),member:pointPerson,kind,amount:+v.amount,day:v.day,memo:v.memo.trim()}
+        if(book.pointLog?.some(r=>r.id!==next.id&&r.member===pointPerson&&r.kind===kind&&r.amount===next.amount&&r.day===v.day&&r.memo===next.memo)&&!confirm('같은 기록이 있습니다. 한 건 더 저장할까요?'))return
+        return savePoint(next)
+      }
+      if(form.id==='cashForm'&&tab==='입출금'){
         const old=cashRows().find(r=>r.id===cashEditor)
         const kind=old?.kind||cashEditor
         const amount=Number(v.amount.replaceAll(',',''))
         if(!Number.isInteger(amount)||amount<1||amount>9999999999)return notice('금액은 1원부터 9,999,999,999원까지 입력하세요.',true)
-        if(!validDay(v.day)||+v.day.slice(0,4)!==duesYear)return notice('선택한 연도의 거래일을 입력하세요.',true)
+        if(!validDay(v.day)||+v.day.slice(0,4)!==cashYear)return notice('선택한 연도의 거래일을 입력하세요.',true)
         const next={id:old?.id||crypto.randomUUID(),day:v.day,kind,amount,category:v.category||categories[kind][0],memo:v.memo.trim()}
         if(next.category==='회비'&&v.member){next.member=v.member;next.period=v.period}
         if(old?.member&&(old.member!==next.member||old.period!==next.period)&&!confirm('기존에 연결한 회비 납부를 취소하고 수정할까요?'))return
@@ -926,6 +1015,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       }else if(form.id==='person'){
         const name=v.name.trim()
         if(!name||book.members.some(m=>m.id!==edit&&m.name.toLowerCase()===name.toLowerCase()))return notice('이름을 입력하고 동명이인은 구분해 주세요.',true)
+        if(v.kind==='게스트'&&hasPoints(edit))return notice('포인트 기록을 보존하려면 휴면으로 바꿔 주세요.',true)
         if(v.kind==='게스트'&&linkedCash(edit))return notice('회비 입금과 연결된 회원은 게스트로 바꿀 수 없습니다.',true)
         const m={id:edit==='new'?crypto.randomUUID():edit,name,division:v.division?+v.division:null,active:v.kind!=='휴면',guest:v.kind==='게스트'}
         filter='전체'
@@ -937,8 +1027,8 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
         await save(data=>{data.rules.min=+v.min})
       }else if(form.id==='restore'){
         const data=validate(JSON.parse(await v.file.text()))
-        if(confirm('현재 입출금 장부와 회원·모임 기록을 백업 내용으로 교체합니다. 회원 '+data.members.length+'명, 모임 '+data.events.length+'회가 있습니다. 복원할까요?')){
-          await save(d=>{d.members=data.members;d.events=data.events;d.plans=data.plans||[];d.rules=data.rules;d.cash=data.cash||[]})
+        if(confirm('현재 포인트·입출금 장부와 회원·모임 기록을 백업 내용으로 교체합니다. 회원 '+data.members.length+'명, 모임 '+data.events.length+'회가 있습니다. 복원할까요?')){
+          await save(d=>{d.members=data.members;d.events=data.events;d.plans=data.plans||[];d.rules=data.rules;d.cash=data.cash||[];d.pointLog=data.pointLog||[]})
         }
       }
     })
