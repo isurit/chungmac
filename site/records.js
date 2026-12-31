@@ -21,7 +21,7 @@ export function validate(book){
   for(const m of book.members){
     check(typeof m.id==='string'&&/^[a-f0-9-]{36}$/.test(m.id)&&!ids.has(m.id))
     check(typeof m.name==='string'&&m.name===m.name.trim()&&m.name.length>0&&m.name.length<=40&&!names.has(m.name.toLowerCase()))
-    check(int(m.division,1,11)&&typeof m.active==='boolean')
+    check((m.division===null||int(m.division,1,11))&&typeof m.active==='boolean')
     check(m.guest==null||typeof m.guest==='boolean'&&(!m.guest||m.active))
     const years=m.paidYears??[]
     check(Array.isArray(years)&&years.every(y=>int(y,1000,9999))&&new Set(years).size===years.length)
@@ -169,4 +169,17 @@ export function changeCash(book,id,next){
   if(old)rows.splice(rows.indexOf(old),1)
   if(next)rows.unshift(next)
   validate(book)
+}
+
+export function newMemberNames(members,text){
+  const known=new Set(members.map(m=>m.name.normalize().toLowerCase()))
+  const names=[]
+  for(const part of text.split(/[,，\r\n]/)){
+    const name=part.trim().normalize()
+    if(!name||known.has(name.toLowerCase()))continue
+    if(name.length>40)throw Error('invalid')
+    known.add(name.toLowerCase())
+    names.push(name)
+  }
+  return names
 }

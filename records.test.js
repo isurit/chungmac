@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {summary,emptyBook,validate,points} from './site/records.js'
+import {newMemberNames,summary,emptyBook,validate,points} from './site/records.js'
 test('half-year boundaries, tied leaders, minimum, paused points and invalid imports',()=>{
   const b=emptyBook()
   const [a,c]=[crypto.randomUUID(),crypto.randomUUID()]
@@ -160,4 +160,16 @@ test('guest plays and retains history but is omitted from dues and member point 
   assert.equal(duesList(b.members,2025,'full').list[0].member.id,guest.id)
   guest.guest='false'
   assert.throws(()=>validate(b))
+})
+test('batch entry preserves existing names and accepts an unknown division',()=>{
+  const b=emptyBook()
+  b.members.push({id:crypto.randomUUID(),name:'기존',active:true,division:3})
+  assert.deepEqual(newMemberNames(b.members,'기존, 신규, 신규\n추가'),['신규','추가'])
+  b.members.push({id:crypto.randomUUID(),name:'신규',active:true,division:null})
+  validate(b)
+  assert.equal(b.members[0].division,3)
+  for(const d of [0,12,undefined,'']) {
+    b.members[1].division=d
+    assert.throws(()=>validate(b))
+  }
 })

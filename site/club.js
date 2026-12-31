@@ -5,7 +5,7 @@ import {parseResults,importDraft,scorePreview} from './transfer.js'
 import {announcement,draftFrom,fixtures,settle,withResult} from './rounds.js'
 import {latestReport} from './report.js'
 import {demoStore,demoPin} from './demo.js'
-import {changeCash,currentRates,duesList,duesFor,toggleDues,headToHead,retainedMatches,points,summary,validDay,validate} from './records.js'
+import {newMemberNames,changeCash,currentRates,duesList,duesFor,toggleDues,headToHead,retainedMatches,points,summary,validDay,validate} from './records.js'
 import {openStore} from './storage.js'
 
 export async function startClub({$,esc,notice,today,icons,table,cloud}){
@@ -47,6 +47,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     ${primary('기준 저장')}</form><p>배점이 정해질 때까지 출석과 승리 포인트는 모두 0점입니다. 최소 경기 수는 모든 기간의 통계에 적용합니다.</p></details>`+(demo?'':`<details><summary>기록 백업 및 복원</summary><p>회원과 모임 기록, 배점을 포함합니다. 브라우저 데이터를 지우면 이 기기의 기록이 사라집니다.</p>
     ${button('백업 내려받기','backup')}<form id="restore"><label>백업 선택<input type="file" name="file" accept="application/json,.json" required></label>${primary('복원')}</form></details>`)
   const kind=m=>m?.guest?'게스트':m?.active===false?'휴면':'활동'
+  const divisionLabel=m=>m.division===null?'부수 없음':m.division+'부'
   const playerName=m=>esc(m.name)+(m.guest?' · 게스트':'')
   const scoreName=m=>esc(m.name)+(m.guest?'<small class="guest-label">게스트</small>':'')
   function comparison(m){
@@ -119,7 +120,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       const m=r.member
       const toggle=(period,label)=>`<button type="button" data-do="paid" data-period="${period}" data-id="${m.id}"
         aria-pressed="${r[period]}" aria-label="${esc(m.name)} ${label}">${r[period]?'✓ ':''}${label}</button>`
-      return `<div class="row"><div class="line"><span><b>${esc(m.name)}</b> <small>${m.division}부 ${m.active?'':'· 휴면'}</small></span>
+      return `<div class="row"><div class="line"><span><b>${esc(m.name)}</b> <small>${divisionLabel(m)} ${m.active?'':'· 휴면'}</small></span>
         <small class="${r.full?'settled':'unpaid'}">${duesDetails[r.state]}</small></div>
         <div class="dues-buttons">${toggle('first','상반기')}${toggle('second','하반기')}${toggle('annual','연납')}</div></div>`
     }).join('')||empty('조건에 맞는 회원이 없습니다.','이름이나 납부 상태를 확인하세요.')
@@ -132,7 +133,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       '<input type="search" id="query" placeholder="이름 검색" aria-label="이름 검색"><div id="people"></div>'
     if(edit)return heading(m?'회원 수정':'회원 추가',button('취소','cancel'))+`<form id="person">
       <label>회원 이름<input name="name" required maxlength="40" autocomplete="off" value="${esc(m?.name||'')}"></label>
-      <label>부수<select name="division">${options(Array.from({length:11},(_,i)=>[i+1,(i+1)+'부']),m?.division||6)}</select></label>
+      <label>부수<select name="division"><option value="">없음</option>${options(Array.from({length:11},(_,i)=>[i+1,(i+1)+'부']),m?.division??'')}</select></label>
       <label>분류<select name="kind">${options([['활동','활동 회원'],['휴면','휴면 회원'],['게스트','게스트 (초대 선수)']],kind(m))}</select></label>
       ${primary(m?'수정 저장':'회원 등록')}</form>`+(m?historyFor(m)+button('회원 삭제','delete',m.id,'danger'):'')
     const {counts:fees}=duesList(book.members.filter(m=>m.active),currentYear,'unpaid')
@@ -140,14 +141,18 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
       `<button type="button" class="dues-link" data-do="tab" data-id="회비"><b>${currentYear}년 회비 관리<small>활동 회원 기준</small></b><span>미납 ${fees.unpaid}명 보기 ›</span></button>
       <div class="filters"><input type="search" id="query" placeholder="이름 검색" aria-label="이름 검색">
       <select id="status" aria-label="회원 상태">${options(Object.entries(counts).map(([k,n])=>[k,k+' '+n+'명']),filter)}</select></div>
+      <details><summary>회원 일괄 등록</summary><form id="batchMembers">
+        <label>회원 이름<textarea name="names" rows="5" required placeholder="쉼표 또는 줄바꿈으로 구분하세요."></textarea></label>
+        <small>이미 등록한 이름은 건너뜁니다. 새 회원은 활동 회원으로 등록하고 부수는 없음으로 둡니다.</small>
+        ${primary('새 회원 등록')}</form></details>
       <div id="people"></div>`+tools()
   }
   function people(){
     const query=$('query').value.trim().toLowerCase()
     const list=sorted().filter(m=>(admin||m.active)&&(filter==='전체'||kind(m)===filter)&&m.name.toLowerCase().includes(query))
     $('people').innerHTML=list.map(m=>!admin?
-      button(`<span><b>${esc(m.name)}</b> <small>${m.division}부${m.guest?' · 게스트':''}</small></span><span>기록 보기 <span aria-hidden="true">›</span></span>`,'profile',m.id,'member-link'):
-      `<div class="line row"><span><b>${esc(m.name)}</b> <small>${m.division}부${kind(m)==='활동'?'':' · '+kind(m)}</small></span>${button('상세','profile',m.id)}${button('수정','edit',m.id)}</div>`).join('')||
+      button(`<span><b>${esc(m.name)}</b> <small>${divisionLabel(m)}${m.guest?' · 게스트':''}</small></span><span>기록 보기 <span aria-hidden="true">›</span></span>`,'profile',m.id,'member-link'):
+      `<div class="line row"><span><b>${esc(m.name)}</b> <small>${divisionLabel(m)}${kind(m)==='활동'?'':' · '+kind(m)}</small></span>${button('상세','profile',m.id)}${button('수정','edit',m.id)}</div>`).join('')||
       (book.members.length?empty('조건에 맞는 회원이 없습니다.','이름이나 회원 상태를 확인하세요.'):empty('첫 회원을 등록해 주세요.','등록한 회원은 모임 출석부에 자동으로 표시됩니다.'))
   }
   // A draft lives in this demo session. Only published events feed the member views.
@@ -275,7 +280,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     if(planning==='roster'||n<2){
       return top('참석자 지정')+`<div class="line"><b id="rosterCount">${n}명 · ${gameCount(n)}경기</b>${button(n===members.length?'전체 해제':'전체 선택','roundAll')}</div>
         <p>선택한 순서대로 대진표 번호가 매겨집니다.</p>
-        <div class="roster">${members.map(m=>`<label class="check"><input type="checkbox" value="${m.id}" ${d.ids.includes(m.id)?'checked':''}><span>${esc(m.name)} <small>${m.division}부${m.guest?' · 게스트':''}</small></span><b class="roster-number">${d.ids.indexOf(m.id)+1||''}</b></label>`).join('')}</div>
+        <div class="roster">${members.map(m=>`<label class="check"><input type="checkbox" value="${m.id}" ${d.ids.includes(m.id)?'checked':''}><span>${esc(m.name)} <small>${divisionLabel(m)}${m.guest?' · 게스트':''}</small></span><b class="roster-number">${d.ids.indexOf(m.id)+1||''}</b></label>`).join('')}</div>
         <div class="actions">${button('대진표 생성','roundGames','','primary')}${button('초안 삭제','roundDiscard','','danger')}</div>`
     }
     const list=fixtures(d),count=list.filter(g=>g.score).length
@@ -437,7 +442,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     }
     const {w,l,score,count}=totals
     return heading(esc(m.name),button('회원 목록','profile'))+
-      `<p>${m.division}부 · ${kind(m)==='활동'?'활동 중':kind(m)}${admin?' · '+count+'회 참석':''}</p>
+      `<p>${divisionLabel(m)} · ${kind(m)==='활동'?'활동 중':kind(m)}${admin?' · '+count+'회 참석':''}</p>
       <div class="personal"><div>통산 전적<b>${w}승 ${l}패</b></div>
       <div>승률<b>${pct(w+l?w/(w+l):null)}</b></div>
       ${admin?`<div>누적 포인트<b>${score.toLocaleString('ko-KR')}P</b></div>`:''}</div>
@@ -448,7 +453,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
     const current=players.find(m=>m.id===player)||players[0]
     if(!current)return empty('등록된 회원이 없습니다.','')
     player=current.id
-    return heading(admin?'전적':'기준 선수',`<select id="player" aria-label="회원 선택">${options(players.map(m=>[m.id,playerName(m)+' · '+m.division+'부']),player)}</select>`)+
+    return heading(admin?'전적':'기준 선수',`<select id="player" aria-label="회원 선택">${options(players.map(m=>[m.id,playerName(m)+' · '+divisionLabel(m)]),player)}</select>`)+
       `<section id="comparison">${comparison(current)}</section>`
   }
   let profile='',opponent=''
@@ -893,6 +898,15 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
         if(cashRows().some(r=>r.id!==next.id&&r.day===next.day&&r.category===next.category&&r.amount===amount&&r.member===next.member&&r.memo===next.memo)&&!confirm('같은 날짜에 비슷한 거래가 있습니다. 한 건 더 저장할까요?'))return
         return saveCash(next.id,next)
       }
+      if(form.id==='batchMembers'&&tab==='회원'){
+        const names=newMemberNames(book.members,v.names)
+        if(!names.length)return notice('추가할 새 회원이 없습니다.')
+        if(!confirm('활동 회원 '+names.length+'명을 부수 없음으로 등록할까요?\n'+names.join(', ')))return
+        filter='전체'
+        return save(data=>{
+          for(const name of names)data.members.push({id:crypto.randomUUID(),name,active:true,division:null})
+        })
+      }
       if(form.id==='transfer')return applyTransfer()
       if(form.id==='newRound'){
         if(!validDay(v.day)||!['2','3'].includes(v.target))return notice('날짜와 경기 방식을 확인하세요.',true)
@@ -913,7 +927,7 @@ export async function startClub({$,esc,notice,today,icons,table,cloud}){
         const name=v.name.trim()
         if(!name||book.members.some(m=>m.id!==edit&&m.name.toLowerCase()===name.toLowerCase()))return notice('이름을 입력하고 동명이인은 구분해 주세요.',true)
         if(v.kind==='게스트'&&linkedCash(edit))return notice('회비 입금과 연결된 회원은 게스트로 바꿀 수 없습니다.',true)
-        const m={id:edit==='new'?crypto.randomUUID():edit,name,division:+v.division,active:v.kind!=='휴면',guest:v.kind==='게스트'}
+        const m={id:edit==='new'?crypto.randomUUID():edit,name,division:v.division?+v.division:null,active:v.kind!=='휴면',guest:v.kind==='게스트'}
         filter='전체'
         await save(data=>{
           if(edit==='new')data.members.push(m)
